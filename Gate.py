@@ -5,8 +5,6 @@ import json
 base_path = "D:/Polytechnique/2A/PSC/codes/Codes transpilateur/base CX T H"
 import sympy
 
-# bonjour
-
 
 
 class Gate(ABC):
