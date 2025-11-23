@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from src.utils.LinkedList import LinkedList
-#from src.core.Operation import Op, OpList
+import qiskit as qk
 import json
 
 
@@ -15,12 +15,13 @@ with open("resource/gateset/ibm.json") as f:
 
 
 def decompose_gate_from_json(gate, qubits:list[int], base_data:dict) -> 'OpList':
+    from src.core.Operation import Op, OpList
     gate_data = base_data["conversion"].get(gate.GEN_NAME)
     
     if gate_data is None:
         raise ValueError(f"Gate {gate.GEN_NAME} non trouvée dans la base {base_data}")
     
-    op_list = OpList(len(qubits))
+    op_list = OpList(max(qubits)+1)
     for step in gate_data["decomposition"]:
         step_gate_name = step["gate"]
         step_qubits = [qubits[i] for i in step["qubits"]]
@@ -69,6 +70,10 @@ class Gate(ABC):
     @abstractmethod
     def nbqubits(self):
         pass
+
+    @abstractmethod
+    def toQiskit(self, qubits:list[int], circuit:qk.QuantumCircuit):
+        pass
     
     def clifford_t_decompose(self, qubits) -> 'OpList':
         return decompose_gate_from_json(self, qubits, CLIFFORD_T_JSON)
@@ -107,6 +112,9 @@ class H(Gate):
     def nbqubits(self):
         return self.NQUBITS
     
+    def toQiskit(self, qubits, circuit):
+        circuit.h(qubits[0])
+    
 
 class X(Gate):
 
@@ -124,6 +132,9 @@ class X(Gate):
 
     def nbqubits(self):
         return self.NQUBITS
+
+    def toQiskit(self, qubits, circuit):
+        circuit.x(qubits[0])
     
     
 class SX(Gate):
@@ -143,6 +154,8 @@ class SX(Gate):
     def nbqubits(self):
         return self.NQUBITS
     
+    def toQiskit(self, qubits, circuit):
+        circuit.sx(qubits[0])
 
 class Y(Gate):
 
@@ -160,6 +173,9 @@ class Y(Gate):
 
     def nbqubits(self):
         return self.NQUBITS
+
+    def toQiskit(self, qubits, circuit):
+        circuit.y(qubits[0])
 
 
 class Z(Gate):
@@ -179,6 +195,9 @@ class Z(Gate):
     def nbqubits(self):
         return self.NQUBITS
 
+    def toQiskit(self, qubits, circuit):
+        circuit.z(qubits[0])
+
 
 class T(Gate):
 
@@ -196,6 +215,9 @@ class T(Gate):
 
     def nbqubits(self):
         return self.NQUBITS
+
+    def toQiskit(self, qubits, circuit):
+        circuit.t(qubits[0])
 
 
 class S(Gate):
@@ -215,7 +237,10 @@ class S(Gate):
     def nbqubits(self):
         return self.NQUBITS
 
+    def toQiskit(self, qubits, circuit):
+        circuit.s(qubits[0])
     
+
 class RZ(Gate):
     
     NQUBITS = 1
@@ -234,8 +259,12 @@ class RZ(Gate):
     def nbqubits(self):
         return self.NQUBITS
     
+    def toQiskit(self, qubits, circuit):
+        circuit.rz(self.theta, qubits[0])
+    
     def ibm_decompose(self, qubits):
-        return OpList(max(qubits), Op(self, qubits[0]))
+        from src.core.Operation import Op, OpList
+        return OpList(max(qubits)+1, Op(self, qubits[0]))
 
 
 
@@ -258,6 +287,9 @@ class CX(Gate):
     def nbqubits(self):
         return self.NQUBITS
     
+    def toQiskit(self, qubits, circuit):
+        circuit.cx(qubits[0], qubits[1])
+    
     
 class SWAP(Gate):
     NQUBITS = 2
@@ -274,6 +306,9 @@ class SWAP(Gate):
 
     def nbqubits(self):
         return self.NQUBITS
+
+    def toQiskit(self, qubits, circuit):
+        circuit.swap(qubits[0], qubits[1])
 
 
 
@@ -296,6 +331,9 @@ class CCX(Gate):
 
     def nbqubits(self):
         return self.NQUBITS
+    
+    def toQiskit(self, qubits, circuit):
+        circuit.ccx(qubits[0], qubits[1], qubits[2])
     
 
 

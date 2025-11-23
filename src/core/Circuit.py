@@ -1,5 +1,6 @@
 from src.core.Gate import *
 from src.core.Operation import *
+import qiskit as qk
 
 class Circuit:
     """ 
@@ -21,6 +22,11 @@ class Circuit:
     def print_ops(self):
         print(self.ops)
 
+    def toQiskit(self):
+        circuit = qk.QuantumCircuit(self.nbqubits)
+        for op in self.ops:
+            op.get_gate().toQiskit(op.get_qubits(), circuit)
+        return circuit
 
     def __str__(self):
         """ à voir, utiliser Qiskit ? """
