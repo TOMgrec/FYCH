@@ -1,0 +1,31 @@
+{
+    "base": [
+        {
+            "name": "H",
+            "nqubits": 1,
+            "params": []
+        },
+        {
+            "name": "S",
+            "nqubits": 1,
+            "params": []
+        },
+        {
+            "name": "T",
+            "nqubits": 1,
+            "params": []
+        },
+        {
+            "name": "CX",
+            "nqubits": 2,
+            "params": []
+        }
+    ],
+
+    "conversion": {
+        "H": "H",
+        "S": "S",
+        "T": "T",
+        "CX": "CX"
+    }
+}

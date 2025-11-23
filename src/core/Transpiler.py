@@ -1,38 +1,33 @@
 import copy
-from Gate import *
+from src.core.Gate import *
 from typing import List
-from Circuit import Circuit
+from src.core.Circuit import Circuit
+import networkx as nx
 
 class Transpiler:
 
     def __init__(self, circuit: Circuit):
         self.circuit = copy.deepcopy(circuit)
-        self.base = ["CX", "H", "T"]
+        self.base = IBM_GATESET
 
 
-    def set_base(self, base: List[Gate]):
+    def set_base(self, base: List[str]):
         self.base = base
     
     def get_base(self):
         return self.base
+    
+    def set_topology(self, topo: nx.Graph):
+        self.circuit.topo = topo
 
     def decompose(self):
         prev = None
         current = self.circuit.ops.head
 
         while current:
-            op = current.value
-            gate = op.get_gate()
-
-            name = gate.GEN_NAME.split('(')[0]
-
-            if name in self.base:
-                prev = current
-                current = current.next
-            else:
-                op_list = op.decompose(self.base)
-                current = self.circuit.ops.insert_sublist_at_current(prev, current, op_list)
-                prev = op_list.tail
+            prev = self.circuit.ops.insert_sublist(prev, current.value.decompose(self.base))
+            self.circuit.ops.delete_next(prev)
+            current = prev.next
 
         print(f"Décomposition dans la base {[g for g in self.base]}")
         return self  
@@ -55,24 +50,23 @@ class Transpiler:
         while current_op:
             op = current_op.value
             gate = op.get_gate()
-            next_op = current_op.next  # mémoriser le suivant
 
             if gate.nbqubits() == 2:
                 qubits = op.get_qubits()
-                if qubits[0] not in self.circuit.topo[qubits[1]]:
+                if (qubits[0], qubits[1]) not in self.circuit.topo.edges():
                     
                     op_list = op.swap1_oplist(op, qubits, self.circuit.topo)
-                    print(f"Déplacement pour l'opération {op}, remplacement par :\n{op_list}")
+                    print(f"Déplacement pour l'opération {op}, remplacement par :\n {op_list}")
 
-                    self.circuit.ops.insert_sublist_at_current(prev, current_op, op_list)
-                    prev = op_list.tail
-                    current_op = next_op
+                    prev = self.circuit.ops.insert_sublist(prev, op_list)
+                    self.circuit.ops.delete_next(prev)
+                    current_op = prev.next
                     continue  # on passe à l'élément suivant après insertion
                     
 
             # Mettre à jour prev même si aucune insertion n’a eu lieu
             prev = current_op
-            current_op = next_op
+            current_op = current_op.next
 
         print("\nFin du déplacement des qubits à l'aide de SWAPs\n")
         return self

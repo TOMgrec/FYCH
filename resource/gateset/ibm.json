@@ -1,0 +1,203 @@
+{
+    "base": [
+        {
+            "name": "CX",
+            "nqubits": 2,
+            "params": []
+        },
+        {
+            "name": "SX",
+            "nqubits": 1,
+            "params": []
+        },
+        {
+            "name": "RZ",
+            "nqubits": 1,
+            "params": [
+                "theta"
+            ]
+        }
+    ],
+
+    "conversion": {
+        "X": {
+            "decomposition": [
+                {
+                    "gate": "SX",
+                    "qubits": [0],
+                    "params": []
+                },
+                {
+                    "gate": "SX",
+                    "qubits": [0],
+                    "params": []
+                }
+            ]
+        },
+        "Y": {
+            "decomposition": [
+                {
+                    "gate": "RZ",
+                    "qubits": [0],
+                    "params": [3.141592653589793]
+                },
+                {
+                    "gate": "SX",
+                    "qubits": [0],
+                    "params": []
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [0],
+                    "params": [3.141592653589793]
+                }
+            ]
+        },
+        "Z": {
+            "decomposition": [
+                {
+                    "gate": "RZ",
+                    "qubits": [0],
+                    "params": [3.141592653589793]
+                }
+            ]
+        },
+        "H": {
+            "decomposition": [
+                {
+                    "gate": "RZ",
+                    "qubits": [0],
+                    "params": [1.5707963267948966]
+                },
+                {
+                    "gate": "SX",
+                    "qubits": [0],
+                    "params": []
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [0],
+                    "params": [1.5707963267948966]
+                }
+            ]
+        },
+        "S": {
+            "decomposition": [
+                {
+                    "gate": "RZ",
+                    "qubits": [0],
+                    "params": [1.5707963267948966]
+                }
+            ]
+        },
+        "SX":{
+            "decomposition": [
+                {
+                    "gate": "SX",
+                    "qubits": [0],
+                    "params": []
+                }
+            ]
+        },
+        "T": {
+            "decomposition": [
+                {
+                    "gate": "RZ",
+                    "qubits": [0],
+                    "params": [0.7853981633974483]
+                }
+            ]
+        },
+        "RZ": {
+            "decomposition": [
+                {
+                    "gate": "RZ",
+                    "qubits": [0],
+                    "params": ["theta"]
+                }
+            ]
+        },
+        "CX": {
+            "decomposition": [
+                {
+                    "gate": "CX",
+                    "qubits": [0, 1],
+                    "params": []
+                }
+            ]
+        },
+        "SWAP": {
+            "decomposition": [
+                {
+                    "gate": "CX",
+                    "qubits": [0, 1],
+                    "params": []
+                },
+                {
+                    "gate": "CX",
+                    "qubits": [1, 0],
+                    "params": []
+                },
+                {
+                    "gate": "CX",
+                    "qubits": [0, 1],
+                    "params": []
+                }
+            ]
+        },
+        "CCX": {
+            "decomposition": [
+                {
+                    "gate": "CX",
+                    "qubits": [1, 2],
+                    "params": []
+                },
+                {
+                    "gate": "SX",
+                    "qubits": [2],
+                    "params": []
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [2],
+                    "params": [-0.7853981633974483]
+                },
+                {
+                    "gate": "CX",
+                    "qubits": [0, 2],
+                    "params": []
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [2],
+                    "params": [0.7853981633974483]
+                },
+                {
+                    "gate": "CX",
+                    "qubits": [1, 2],
+                    "params": []
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [2],
+                    "params": [-0.7853981633974483]
+                },
+                {
+                    "gate": "CX",
+                    "qubits": [0, 2],
+                    "params": []
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [1],
+                    "params": [0.7853981633974483]
+                },
+                {
+                    "gate": "SX",
+                    "qubits": [2],
+                    "params": []
+                }
+            ]
+        }
+    }
+}

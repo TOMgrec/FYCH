@@ -1,5 +1,5 @@
-from Gate import *
-from Operation import *
+from src.core.Gate import *
+from src.core.Operation import *
 
 class Circuit:
     """ 
