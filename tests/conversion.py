@@ -5,47 +5,50 @@ import networkx as nx
 from qiskit.quantum_info import Operator
 
 
-topo_graph = nx.Graph()
-topo_graph.add_edges_from([(0,1), (1,2), (2,3), (3,4), (4,0)])
-
-c = Circuit(5, topo_graph)
-
-c.add_op(SWAP, 3, 0)
-c.add_op(Y, 3)
-c.add_op(H, 2)
-c.add_op(CX, 0, 2)
-
-
-print("\nCircuit initial : ")
-c.print_ops()
+def ensure_topology(topo: nx.Graph, circuit: Circuit) -> bool:
+    """ Vérifie que toutes les opérations du circuit respectent la topologie """
+    for op in circuit.get_ops():
+        qubits = op.get_qubits()
+        if op.get_gate().NQUBITS == 2:
+            if not topo.has_edge(qubits[0], qubits[1]):
+                return False
+    return True
 
 
-print("\nTopologie utilisée :")
-print(topo_graph)
+def decompose_test(circuit: Circuit) -> bool:
+    """ Teste si la conversion vers Qiskit et retour préserve le circuit """
+    cq1 = circuit.toQiskit()
+    t = Transpiler(circuit)
+    t.decompose()
+    c2 = t.get_circuit()
+    cq2 = c2.toQiskit()
+    op1 = Operator(cq1)
+    op2 = Operator(cq2)
+    return op1.equiv(op2)
 
-t = Transpiler(c)
-t.set_topology(topo_graph)
-t.swap1()
-t.decompose()
-c2 = t.get_circuit()
-print("Résultat final")
-c2.print_ops()
-print()
+def swap1_test(circuit: Circuit) -> bool:
+    """ Teste si la méthode swap1 préserve l'opération """
+    cq1 = circuit.toQiskit()
+    t = Transpiler(circuit)
+    t.swap1()
+    c2 = t.get_circuit()
+    if not ensure_topology(circuit.topo, c2):
+        return False
+    cq2 = c2.toQiskit()
+    op1 = Operator(cq1)
+    op2 = Operator(cq2)
+    return op1.equiv(op2)
 
-
-cq1 = c.toQiskit()
-print("Circuit Qiskit initial :")
-print(cq1)
-cq2 = c2.toQiskit()
-print("Circuit Qiskit final :")
-print(cq2)
-
-print("\nVérification de l'égalité des circuits Qiskit (initial et final) :")
-
-op1 = Operator(cq1)
-op2 = Operator(cq2)
-
-if op1.equiv(op2):
-    print("Les deux circuits sont équivalents.")
-else:
-    print("Les deux circuits ne sont pas équivalents.")
+def decompose_swap1_test(circuit: Circuit) -> bool:
+    """ Teste si la combinaison décomposition + swap1 préserve le circuit """
+    cq1 = circuit.toQiskit()
+    t = Transpiler(circuit)
+    t.swap1()
+    t.decompose()
+    c2 = t.get_circuit()
+    if not ensure_topology(circuit.topo, c2):
+        return False
+    cq2 = c2.toQiskit()
+    op1 = Operator(cq1)
+    op2 = Operator(cq2)
+    return op1.equiv(op2)
