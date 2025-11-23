@@ -47,9 +47,9 @@
                     "params": []
                 },
                 {
-                    "gate": "RZ",
+                    "gate": "SX",
                     "qubits": [0],
-                    "params": [3.141592653589793]
+                    "params": []
                 }
             ]
         },
