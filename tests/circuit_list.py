@@ -3,7 +3,7 @@ from src.core.Circuit import Circuit
 from src.core.Gate import *
 import networkx as nx
 
-CIRCUITS = []
+CIRCUITS:list[dict["name":str, "circuit":Circuit, "level": int]] = []
 
 # Circuit de test 1 : simple circuit avec SWAP et CX
 
