@@ -5,15 +5,11 @@
 import requests
 import zipfile
 import os
-import logging
 import time
 
 PATH = "resource/circuits/"
 
 
-# Configure logging
-logging.basicConfig(filename=PATH+'download_log.log', level=logging.INFO,
-                    format='%(asctime)s - %(levelname)s - %(message)s')
 
 # List of dataset parameters (data, type, fidelity)
 datasets = [
@@ -77,7 +73,6 @@ for dataset in datasets:
 
     message = f"Download and extraction of {filename} complete."
     print(message)
-    logging.info(message)
 
     # Remove the downloaded zip file if needed
     os.remove(filename)
