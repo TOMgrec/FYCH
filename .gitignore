@@ -5,3 +5,5 @@
 .vscode/
 .idea/
 .env
+env/
+resource/circuits/data_folder
