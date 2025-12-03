@@ -6,6 +6,7 @@ import requests
 import zipfile
 import os
 import logging
+import time
 
 PATH = "resource/circuits/"
 
@@ -58,13 +59,21 @@ for dataset in datasets:
     filename = f"{data}_{data_type}_{fidelity}.zip"
     
     # Download the zip file
+    start_time = time.time()
+    print(f"-> Downloading {data_type} dataset...")
     response = requests.get(url)
     with open(filename, "wb") as zip_file:
         zip_file.write(response.content)
+    end_time = time.time()
+    print(f"   Time taken to download {data_type} dataset: {end_time - start_time:.2f} seconds")
 
     # Extract the downloaded zip file
+    start_time = time.time()
+    print(f"-> Extracting {data_type} dataset...")
     with zipfile.ZipFile(filename, "r") as zip_ref:
         zip_ref.extractall(extract_path)
+    end_time = time.time()
+    print(f"   Time taken to extract {data_type} dataset: {end_time - start_time:.2f} seconds")
 
     message = f"Download and extraction of {filename} complete."
     print(message)
