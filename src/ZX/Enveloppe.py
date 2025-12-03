@@ -1,4 +1,4 @@
-import pyzx
+import pyzx as zx
 from pyzx import qiskit as zx_qiskit
 from src.core.Circuit import Circuit
 
@@ -22,28 +22,101 @@ class Enveloppe():
 
         return nombreVoisins[0][1]
     
-    # def decompose(self):
-    #     """
-    #     Décompose la spider ayant le plus de voisins
-    #     """
 
-    #     spiderID = self.lePlusCentral()
+    def extract_subgraph(self, sub_vs):
+        """
+        Extracts a subgraph induced by sub_vs into a new graph h.
 
-    def get_interface(g, sub_vs):
+        Returns:
+        h:          new zx.Graph containing the subgraph
+        bmap:       dict mapping boundary vertex in h
+                    -> (external_vertex_in_g, edge_type)
+        old2new:    dict mapping old vertex in g (in sub_vs) -> vertex in h
         """
-        Returns a list of 'ports':
-        (sub_vertex, external_vertex, edge_type)
-        """
-        ports = []
         sub_vs = set(sub_vs)
+        h = zx.Graph()
+        old2new = {}
+
+        # 1) Copy internal vertices (spiders) into h
+        for v in sub_vs:
+            t = self.graphzx.type(v)
+            nv = h.add_vertex(t)
+            h.set_phase(nv, self.graphzx.phase(v))
+            # (optional: copy qubit/row if you care)
+            old2new[v] = nv
+
+        # 2) Copy internal edges (between vertices in sub_vs)
+        for v in sub_vs:
+            for u in self.graphzx.neighbors(v):
+                if u in sub_vs and v < u:  # avoid double counting
+                    et = self.graphzx.edge_type(v, u)
+                    h.add_edge((old2new[v], old2new[u]), et)
+
+        # 3) Create boundary vertices in h for edges going outside sub_vs
+        #    and remember where they connect in the original graph.
+        bmap = {}  # h_boundary_vertex -> (external_vertex_in_g, edge_type)
 
         for v in sub_vs:
-            for u in g.neighbors(v):
+            for u in self.graphzx.neighbors(v):
                 if u not in sub_vs:
-                    ports.append((v, u, g.edge_type(v, u)))
-                    
-        return ports
+                    et = self.graphzx.edge_type(v, u)
+                    # boundary vertex in h
+                    b = h.add_vertex(zx.VertexType.BOUNDARY)
+                    h.add_edge((old2new[v], b), et)
+                    # map this boundary to the external vertex in g
+                    bmap[b] = (u, et)
 
+        return h, bmap, old2new
+    
+
+    def reinsert_subgraph(self, sub_vs, h, bmap):
+        """
+        Removes vertices in sub_vs from g and inserts the graph h instead,
+        reconnecting boundaries using bmap.
+
+        bmap: dict h_boundary_vertex -> (external_vertex_in_g, edge_type)
+        """
+        sub_vs = set(sub_vs)
+
+        # 1) Remove old vertices (and all their edges) from g
+        for v in list(sub_vs):
+            self.graphzx.remove_vertex(v)
+
+        # 2) Create new non-boundary vertices from h in g
+        h2g = {}  # map: vertex in h (non-boundary) -> new vertex in g
+
+        for v in h.vertices():
+            if h.type(v) != zx.VertexType.BOUNDARY:
+                nv = self.graphzx.add_vertex(h.type(v))
+                self.graphzx.set_phase(nv, h.phase(v))
+                h2g[v] = nv
+
+        # 3) Recreate edges
+        for (u, v) in h.edges():
+            et = h.edge_type(u, v)
+            tu = h.type(u)
+            tv = h.type(v)
+
+            # case 1: both internal vertices → internal edge in g
+            if tu != zx.VertexType.BOUNDARY and tv != zx.VertexType.BOUNDARY:
+                self.graphzx.add_edge((h2g[u], h2g[v]), et)
+
+            # case 2: u boundary, v internal
+            elif tu == zx.VertexType.BOUNDARY and tv != zx.VertexType.BOUNDARY:
+                ext_v, _ = bmap[u]
+                self.graphzx.add_edge((ext_v, h2g[v]), et)
+
+            # case 3: v boundary, u internal
+            elif tv == zx.VertexType.BOUNDARY and tu != zx.VertexType.BOUNDARY:
+                ext_v, _ = bmap[v]
+                self.graphzx.add_edge((ext_v, h2g[u]), et)
+
+            # case 4: boundary–boundary edges (unusual in ZX)
+            else:
+                # often can be ignored or handled specially if you ever create such a thing
+                pass
+
+        return h2g
 
 
 
