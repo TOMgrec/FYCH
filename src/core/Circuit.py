@@ -29,7 +29,6 @@ class Circuit:
         return circuit
 
     def __str__(self):
-        """ à voir, utiliser Qiskit ? """
-        pass
+        return str(self.toQiskit())
 
 
