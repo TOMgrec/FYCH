@@ -1,14 +1,27 @@
 import pyzx as zx
-from pyzx import qiskit as zx_qiskit
+import qiskit 
+from qiskit.qasm2 import dumps
+from pyzx import Circuit as ZXCircuit
 from src.core.Circuit import Circuit
+import numpy as np
+import copy
 
 class Enveloppe():
 
     def __init__(self, circuit : Circuit):
         self.circuit = circuit
         self.topo = circuit.topo
-        self.circuitzx = zx_qiskit.circuit_to_pyzx(Circuit.toQiskit(circuit))
-        self.graphzx = self.circuitzx.to_graph()
+        self.graphzx = ZXCircuit.from_qasm(dumps(Circuit.toQiskit(circuit))).to_graph()
+
+    def toStr(self):
+        return zx.draw(self.graphzx)
+        
+    def isEqual_cicuit(self,graph):
+        """retourne true si les deux circuits ZX associés aux graphs
+        sont égaux sémantiquement ie avec une unitaire identique"""
+        crt = zx.extract_circuit(self.graphzx)
+        circGraph = zx.extract_circuit(graph)
+        return crt.verify_equality(circGraph)
 
     def lePlusCentral(self):
 
@@ -22,11 +35,22 @@ class Enveloppe():
 
         return nombreVoisins[0][1]
     
+    # def complement_subgraph(self, sub_vs):
+        
+    #     H = copy.deepcopy(self.graphzx)
+
+    #     # 2) Remove all vertices of the subgraph
+    #     for v in sub_vs:
+    #         if v in H.vertices():
+    #             H.remove_vertex(v)
+
+    #     return H
+
 
     def extract_subgraph(self, sub_vs):
         """
         Extracts a subgraph induced by sub_vs into a new graph h.
-
+        ne modifie pas self.graphzx et self.circuit
         Returns:
         h:          new zx.Graph containing the subgraph
         bmap:       dict mapping boundary vertex in h
@@ -59,7 +83,7 @@ class Enveloppe():
         for v in sub_vs:
             for u in self.graphzx.neighbors(v):
                 if u not in sub_vs:
-                    et = self.graphzx.edge_type(v, u)
+                    et = self.graphzx.edge_type((v, u))
                     # boundary vertex in h
                     b = h.add_vertex(zx.VertexType.BOUNDARY)
                     h.add_edge((old2new[v], b), et)
@@ -93,7 +117,7 @@ class Enveloppe():
 
         # 3) Recreate edges
         for (u, v) in h.edges():
-            et = h.edge_type(u, v)
+            et = h.edge_type((u, v))
             tu = h.type(u)
             tv = h.type(v)
 
