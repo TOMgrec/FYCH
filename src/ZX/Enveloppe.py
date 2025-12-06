@@ -1,10 +1,7 @@
 import pyzx as zx
-import qiskit 
 from qiskit.qasm2 import dumps
 from pyzx import Circuit as ZXCircuit
 from src.core.Circuit import Circuit
-import numpy as np
-import copy
 
 class Enveloppe():
 
@@ -23,17 +20,17 @@ class Enveloppe():
         circGraph = zx.extract_circuit(graph)
         return crt.verify_equality(circGraph)
 
-    def lePlusCentral(self):
+    def lePlusCentral(self, n : int):
 
         """
-        retourne l'ID de la spider avec le plus de voisins
+        retourne l'ID des n spiders avec le plus de voisins
         """
 
         spiders = list(self.graphzx.vertices())
         nombreVoisins = [[len(list(self.graphzx.neighbors(sp))),sp] for sp in spiders]
         nombreVoisins.sort(reverse=True)
 
-        return nombreVoisins[0][1]
+        return [id[1] for id in nombreVoisins[0:n]]
     
     # def complement_subgraph(self, sub_vs):
         
@@ -141,6 +138,15 @@ class Enveloppe():
                 pass
 
         return h2g
+    
+    def toCircuit_n_central_spiders(self, n : int):
+        # bmap sera surement à modifier quand on implémentera le mapping (on associe alors un des bords à un qbit)
+
+        return zx.extract.from_graph(self.extract_subgraph(self.lePlusCentral(n)))
+    
+    def ZX_aware_local_opti(self, n : int):
+        pass #en attente de connaitre self.topo pondérée
+
 
 
 

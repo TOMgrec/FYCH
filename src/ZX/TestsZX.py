@@ -1,6 +1,5 @@
 from src.ZX import Enveloppe as envlp
 import tests.circuit_list as clist
-import pyzx as zx
 import copy
 
 EnvCirc = []
@@ -10,7 +9,7 @@ for Dcirc in clist.CIRCUITS:
 
 for obj in EnvCirc:
     CopyObj = copy.deepcopy(obj)
-    centre = obj.lePlusCentral()
+    centre = obj.lePlusCentral(1)[0]
     h,bmap,old2new = obj.extract_subgraph({centre})
     h2g = obj.reinsert_subgraph({centre},h,bmap)  
     #reinsert_subgraph retire le sous graphe généré (ici par centre)
