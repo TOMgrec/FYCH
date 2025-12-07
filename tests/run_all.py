@@ -1,10 +1,12 @@
 from tests.circuit_list import CIRCUITS
 from tests.conversion import decompose_test, swap1_test, decompose_swap1_test
+from tests.qiskit_liaison import verify_qiskit_to_circuit_conversion
 
 TESTS = [
     {"name": "Décomposition", "func": decompose_test},
     {"name": "Swap1", "func": swap1_test},
-    {"name": "Décomposition + Swap1", "func": decompose_swap1_test}
+    {"name": "Décomposition + Swap1", "func": decompose_swap1_test},
+    {"name": "Qiskit Link", "func": verify_qiskit_to_circuit_conversion}
 ]
 
 if __name__ == "__main__":
