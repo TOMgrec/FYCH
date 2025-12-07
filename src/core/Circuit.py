@@ -31,7 +31,7 @@ class Circuit:
         return circuit
     
     @staticmethod
-    def fromQiskit(circuit: qk.QuantumCircuit, topo: nx.Graph):
+    def fromQiskit(circuit: qk.QuantumCircuit, topo: Topology):
         data = circuit.data
         res = Circuit(circuit.num_qubits, topo)
         for instruction in data:
