@@ -1,13 +1,14 @@
 from src.core.Gate import *
 from src.core.Operation import *
 import qiskit as qk
+from src.core import Topology
 
 class Circuit:
     """ 
     Le circuit possède un nombre de qubits n numérotés de 0 à n-1
     La liste des opérations est une liste chaînée d'opérations de la forme (Gate, qubit1, (qubit2), (qubit3))
     """
-    def __init__(self, nbqubits, topo):
+    def __init__(self, nbqubits, topo : Topology):
         self.ops = OpList(nbqubits)
         self.nbqubits = nbqubits
         self.topo = topo

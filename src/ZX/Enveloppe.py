@@ -1,6 +1,7 @@
 import pyzx as zx
 from qiskit.qasm2 import dumps
 from pyzx import Circuit as ZXCircuit
+from pyzx import simplify as sp
 from src.core.Circuit import Circuit
 
 class Enveloppe():
@@ -142,10 +143,26 @@ class Enveloppe():
     def toCircuit_n_central_spiders(self, n : int):
         # bmap sera surement à modifier quand on implémentera le mapping (on associe alors un des bords à un qbit)
 
-        return zx.extract.from_graph(self.extract_subgraph(self.lePlusCentral(n)))
+        return zx.extract.from_graph(zx.normalise.to_graph_like(self.extract_subgraph(self.lePlusCentral(n))))
+    
     
     def ZX_aware_local_opti(self, n : int):
-        pass #en attente de connaitre self.topo pondérée
+        #avant de faire les optis locales, faire 
+        # zx.simplify.simplify(g)
+        # zx.simplify.clifford_simp(g)
+        # zx.simplify.phase_teleport(g)
+        #on prend les méthodes ne modifiant pas trop le graph initial pour préparer un remap pas trop chiant
+        graphTravailZX, bmap, old2new = self.extract_subgraph(self.lePlusCentral(n))
+        internal = lambda v: graphTravailZX.type(v) != zx.VertexType.BOUNDARY
+        sp.id_simp(graphTravailZX, matchf=internal)
+        sp.spider_simp(graphTravailZX, matchf=internal)
+        sp.lcomp_simp(graphTravailZX, matchf=internal)
+        sp.pivot_simp(graphTravailZX, matchf=internal)
+        zx.optimize.phase_block_optimize(graphTravailZX)
+
+
+
+
 
 
 

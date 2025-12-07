@@ -11,6 +11,7 @@ for obj in EnvCirc:
     CopyObj = copy.deepcopy(obj)
     centre = obj.lePlusCentral(1)[0]
     h,bmap,old2new = obj.extract_subgraph({centre})
+    print(bmap)
     h2g = obj.reinsert_subgraph({centre},h,bmap)  
     #reinsert_subgraph retire le sous graphe généré (ici par centre)
     #et le remplace par celui donné en argument (ici h)
