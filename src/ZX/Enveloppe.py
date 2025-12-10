@@ -1,12 +1,11 @@
 import pyzx as zx
 from qiskit.qasm2 import dumps
 from pyzx import Circuit as ZXCircuit
-from .ZXWeighted import ZXWeighted
-from .MetaGraph import SpiderInfo
+from .zx_weighted import ZXWeighted
+from .meta_graph import SpiderInfo
 from pyzx import simplify as sp
-from src.core.Circuit import Circuit
+from src.core.circuit import Circuit
 
-#IL FAUT MODIFIER LA CLASSE POUR UTILISER ZXWeighted !!
 
 class Enveloppe:
 

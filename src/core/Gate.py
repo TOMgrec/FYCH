@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from src.utils.LinkedList import LinkedList
+from src.utils.linked_list import LinkedList
 import qiskit as qk
 import json
 

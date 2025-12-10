@@ -1,6 +1,6 @@
 # Contient une liste de circuits de tests
-from src.core.Circuit import Circuit
-from src.core.Gate import *
+from src.core.circuit import Circuit
+from src.core.gate import *
 import networkx as nx
 
 CIRCUITS:list[dict["name":str, "circuit":Circuit, "level": int]] = []

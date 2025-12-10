@@ -1,6 +1,6 @@
-from src.core.Circuit import Circuit
-from src.core.Gate import *
-from src.core.Transpiler import Transpiler
+from src.core.circuit import Circuit
+from src.core.gate import *
+from src.core.transpiler import Transpiler
 import networkx as nx
 from qiskit.quantum_info import Operator
 

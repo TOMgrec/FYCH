@@ -1,5 +1,5 @@
 import pyzx as zx
-from .MetaGraph import MetaGraph, SpiderInfo
+from .meta_graph import MetaGraph, SpiderInfo
 
 class ZXWeighted(MetaGraph):
     def __init__(self, n_qubits: int):

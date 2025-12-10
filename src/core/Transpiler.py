@@ -1,7 +1,7 @@
 import copy
-from src.core.Gate import *
+from src.core.gate import *
 from typing import List
-from src.core.Circuit import Circuit
+from src.core.circuit import Circuit
 import networkx as nx
 
 class Transpiler:
