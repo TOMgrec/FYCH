@@ -1,15 +1,29 @@
 import pyzx as zx
 from qiskit.qasm2 import dumps
 from pyzx import Circuit as ZXCircuit
+from .ZXWeighted import ZXWeighted
+from .MetaGraph import SpiderInfo
 from pyzx import simplify as sp
 from src.core.Circuit import Circuit
 
-class Enveloppe():
+#IL FAUT MODIFIER LA CLASSE POUR UTILISER ZXWeighted !!
+
+class Enveloppe:
 
     def __init__(self, circuit : Circuit):
         self.circuit = circuit
         self.topo = circuit.topo
-        self.graphzx = ZXCircuit.from_qasm(dumps(Circuit.toQiskit(circuit))).to_graph()
+
+        # 1) your Circuit -> Qiskit circuit
+        qiskit_circ = Circuit.toQiskit(circuit)
+        qasm_str = dumps(qiskit_circ)
+
+        # 2) Qiskit circuit -> PyZX Circuit via QASM
+        zx_circ = ZXCircuit.from_qasm(qasm_str)
+        base_graph = zx_circ.to_graph()
+
+        # 3) PyZX Circuit -> AnnotatedZX (step-by-step conversion)
+        self.graphzx:ZXWeighted  = ZXWeighted.from_graph(base_graph)
 
     def toStr(self):
         return zx.draw(self.graphzx)
@@ -17,8 +31,15 @@ class Enveloppe():
     def isEqual_cicuit(self,graph):
         """retourne true si les deux circuits ZX associés aux graphs
         sont égaux sémantiquement ie avec une unitaire identique"""
-        crt = zx.extract_circuit(self.graphzx)
-        circGraph = zx.extract_circuit(graph)
+        self.graphzx.add_missing_inputs_outputs()
+        crt = self.graphzx.circuit_from_annotated()
+
+        try :
+            graph.add_missing_inputs_outputs()
+            circGraph = graph.circuit_from_annotated()
+        except Exception:
+            circGraph = zx.extract_circuit(zx.simplify.to_graph_like(graph))
+
         return crt.verify_equality(circGraph)
 
     def lePlusCentral(self, n : int):
@@ -47,16 +68,16 @@ class Enveloppe():
 
     def extract_subgraph(self, sub_vs):
         """
-        Extracts a subgraph induced by sub_vs into a new graph h.
+        Extracts a subgraph induced by sub_vs into a new ZXWeighetd graph h.
         ne modifie pas self.graphzx et self.circuit
         Returns:
-        h:          new zx.Graph containing the subgraph
+        h:          new ZXWeighetd containing the subgraph
         bmap:       dict mapping boundary vertex in h
                     -> (external_vertex_in_g, edge_type)
         old2new:    dict mapping old vertex in g (in sub_vs) -> vertex in h
         """
         sub_vs = set(sub_vs)
-        h = zx.Graph()
+        h = ZXWeighted(0)
         old2new = {}
 
         # 1) Copy internal vertices (spiders) into h
@@ -64,6 +85,29 @@ class Enveloppe():
             t = self.graphzx.type(v)
             nv = h.add_vertex(t)
             h.set_phase(nv, self.graphzx.phase(v))
+
+            try:
+                q = self.graphzx.qubit(v)
+                h.set_qubit(nv, q)
+            except Exception:
+                q = None
+            try:
+                r = self.graphzx.row(v)
+                h.set_row(nv, r)
+            except Exception:
+                r = None
+
+            # copy metadata if available
+            if isinstance(self.graphzx, ZXWeighted):
+                info_orig = self.graphzx.meta.get(v)
+                if info_orig is not None:
+                    h.meta[nv] = SpiderInfo(
+                        logical_qubit=info_orig.logical_qubit,
+                        time=info_orig.time,
+                        kind=info_orig.kind,
+                        note=info_orig.note,
+                    )
+
             # (optional: copy qubit/row if you care)
             old2new[v] = nv
 
@@ -84,14 +128,39 @@ class Enveloppe():
                     et = self.graphzx.edge_type((v, u))
                     # boundary vertex in h
                     b = h.add_vertex(zx.VertexType.BOUNDARY)
+                     # put it "on the same qubit" as v if possible
+                    try:
+                        qv = self.graphzx.qubit(v)
+                        h.set_qubit(b, qv)
+                    except Exception:
+                        pass
+                    try:
+                        rv = self.graphzx.row(v)
+                        h.set_row(b, rv)
+                    except Exception:
+                        pass
+
+                    # metadata for boundary
+                    h.meta[b] = SpiderInfo(
+                        logical_qubit=self.graphzx.meta.get(v, SpiderInfo()).logical_qubit
+                        if isinstance(self.graphzx, ZXWeighted)
+                        else None,
+                        time=self.graphzx.meta.get(v, SpiderInfo()).time
+                        if isinstance(self.graphzx, ZXWeighted)
+                        else None,
+                        kind="boundary",
+                        note="boundary to original vertex {}".format(u),
+                    )
+
                     h.add_edge((old2new[v], b), et)
+                    # map this boundary to the external vertex in g
                     # map this boundary to the external vertex in g
                     bmap[b] = (u, et)
 
         return h, bmap, old2new
     
 
-    def reinsert_subgraph(self, sub_vs, h, bmap):
+    def reinsert_subgraph(self, sub_vs, h:ZXWeighted, bmap):
         """
         Removes vertices in sub_vs from g and inserts the graph h instead,
         reconnecting boundaries using bmap.
@@ -111,6 +180,29 @@ class Enveloppe():
             if h.type(v) != zx.VertexType.BOUNDARY:
                 nv = self.graphzx.add_vertex(h.type(v))
                 self.graphzx.set_phase(nv, h.phase(v))
+                # copy qubit/row if present
+                try:
+                    q = h.qubit(v)
+                    self.graphzx.set_qubit(nv, q)
+                except Exception:
+                    pass
+                try:
+                    r = h.row(v)
+                    self.graphzx.set_row(nv, r)
+                except Exception:
+                    pass
+
+                # copy metadata if both are AnnotatedZX
+                if isinstance(self.graphzx, ZXWeighted) and isinstance(h, ZXWeighted):
+                    info = h.meta.get(v)
+                    if info is not None:
+                        self.graphzx.meta[nv] = SpiderInfo(
+                            logical_qubit=info.logical_qubit,
+                            time=info.time,
+                            kind=info.kind,
+                            note=info.note,
+                        )
+
                 h2g[v] = nv
 
         # 3) Recreate edges
@@ -159,6 +251,12 @@ class Enveloppe():
         sp.lcomp_simp(graphTravailZX, matchf=internal)
         sp.pivot_simp(graphTravailZX, matchf=internal)
         zx.optimize.phase_block_optimize(graphTravailZX)
+        return graphTravailZX
+        #après on traduit le sous graph ZX en circuit puis opti et remapping sur le circuit puis on itère.
+        #il faut aussi chercher quelle taille du sous graphe prendre (même idée que chercher le bon k pour knn)
+
+    
+
 
 
 
