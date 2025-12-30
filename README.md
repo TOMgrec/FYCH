@@ -10,7 +10,7 @@ Instructions à suivre :
  python3 -m venv .venv
  source .venv/bin/activate
  ```
- Pour vérifer si ça marche, regarder dans le terminal d'éxécution Pyhton si vous avez `(.venv)` avant le début de la ligne de commande.
+ Pour vérifer si ça marche, regarder dans le terminal d'exécution Python si vous avez `(.venv)` avant le début de la ligne de commande.
  3. Configurer votre `launch.json` comme suit :
  ```json
 {

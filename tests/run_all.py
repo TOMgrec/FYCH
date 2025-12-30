@@ -12,7 +12,7 @@ TESTS = [
 if __name__ == "__main__":
     failed_tests = [[] for _ in TESTS]
     for i,test in enumerate(TESTS):
-        print(f"====== Exécution du {test['name']} ======")
+        print(f"====== Exécution du test {test['name']} ======")
         for acirc in CIRCUITS:
             print(f"------ Sur {acirc['name']} ------")
             circuit = acirc["circuit"]
@@ -26,9 +26,9 @@ if __name__ == "__main__":
     print("\n====== Résultats des tests ======")
     for i,test in enumerate(TESTS):
         if not failed_tests[i]:
-            print(f"'{test['name']}' : OK")
+            print(f"\n'{test['name']}' : OK")
         else:
-            print(f"'{test['name']}' : ÉCHEC")
+            print(f"\n'{test['name']}' : ÉCHEC")
             print(f" -> Total échoués : {len(failed_tests[i])} sur {len(CIRCUITS)}")
             print(" -> Circuits échoués :")
             for cname in failed_tests[i]:

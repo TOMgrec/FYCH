@@ -43,8 +43,8 @@ def decompose_swap1_test(circuit: Circuit) -> bool:
     """ Teste si la combinaison décomposition + swap1 préserve le circuit """
     cq1 = circuit.toQiskit()
     t = Transpiler(circuit)
-    t.swap1()
     t.decompose()
+    t.swap1()
     c2 = t.get_circuit()
     if not ensure_topology(circuit.topo, c2):
         return False

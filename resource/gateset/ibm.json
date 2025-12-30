@@ -148,13 +148,23 @@
         "CCX": {
             "decomposition": [
                 {
-                    "gate": "CX",
-                    "qubits": [1, 2],
-                    "params": []
+                    "gate": "RZ",
+                    "qubits": [2],
+                    "params": [1.57079632679]
                 },
                 {
                     "gate": "SX",
                     "qubits": [2],
+                    "params": []
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [2],
+                    "params": [1.57079632679]
+                },
+                {
+                    "gate": "CX",
+                    "qubits": [1, 2],
                     "params": []
                 },
                 {
@@ -175,16 +185,6 @@
                 {
                     "gate": "CX",
                     "qubits": [1, 2],
-                    "params": []
-                },
-                {
-                    "gate": "RZ",
-                    "qubits": [2],
-                    "params": [-0.7853981633974483]
-                },
-                {
-                    "gate": "CX",
-                    "qubits": [0, 2],
                     "params": []
                 },
                 {
@@ -193,9 +193,49 @@
                     "params": [0.7853981633974483]
                 },
                 {
+                    "gate": "RZ",
+                    "qubits": [2],
+                    "params": [-0.7853981633974483]
+                },
+                {
+                    "gate": "CX",
+                    "qubits": [0, 2],
+                    "params": []
+                },
+                {
+                    "gate": "CX",
+                    "qubits": [0, 1],
+                    "params": []
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [2],
+                    "params": [2.35619449019]
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [0],
+                    "params": [0.7853981633974483]
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [1],
+                    "params": [-0.7853981633974483]
+                },
+                {
                     "gate": "SX",
                     "qubits": [2],
                     "params": []
+                },
+                {
+                    "gate": "CX",
+                    "qubits": [0, 1],
+                    "params": []
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [2],
+                    "params": [1.57079632679]
                 }
             ]
         }

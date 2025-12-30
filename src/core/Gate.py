@@ -15,7 +15,7 @@ with open("resource/gateset/ibm.json") as f:
 
 
 def decompose_gate_from_json(gate, qubits:list[int], base_data:dict) -> 'OpList':
-    from src.core.Operation import Op, OpList
+    from src.core.operation import Op, OpList
     gate_data = base_data["conversion"].get(gate.GEN_NAME)
     
     if gate_data is None:
@@ -263,7 +263,7 @@ class RZ(Gate):
         circuit.rz(self.theta, qubits[0])
     
     def ibm_decompose(self, qubits):
-        from src.core.Operation import Op, OpList
+        from src.core.operation import Op, OpList
         return OpList(max(qubits)+1, Op(self, qubits[0]))
 
 
