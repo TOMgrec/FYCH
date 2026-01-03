@@ -117,6 +117,35 @@
                 }
             ]
         },
+        "U": {
+            "decomposition": [
+                    {
+                        "gate": "RZ",
+                        "qubits": [0],
+                        "params": ["lam"]
+                    },
+                    {
+                        "gate": "SX",
+                        "qubits": [0],
+                        "params": []
+                    },
+                    {
+                        "gate": "RZ",
+                        "qubits": [0],
+                        "params": ["theta"]
+                    },
+                    {
+                        "gate": "SX",
+                        "qubits": [0],
+                        "params": []
+                    },
+                    {
+                        "gate": "RZ",
+                        "qubits": [0],
+                        "params": ["phi"]
+                    }
+                ]
+            },
         "CX": {
             "decomposition": [
                 {

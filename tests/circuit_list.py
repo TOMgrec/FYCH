@@ -18,6 +18,7 @@ circuit1.add_op(CX, 0, 2)
 
 CIRCUITS.append({"name": "Test Circuit 1", "circuit": circuit1, "level": 1})
 
+
 # Circuit de test 2 : circuit avec Toffoli et plusieurs opérations
 
 topo_graph2 = nx.Graph()
@@ -29,5 +30,18 @@ circuit2.add_op(CX, 2, 4)
 circuit2.add_op(SWAP, 1, 4)
 
 CIRCUITS.append({"name": "Test Circuit 2", "circuit": circuit2, "level": 2})
+
+
+# Circuit de test 3 : circuit avec porte U et d'autres opérations
+
+topo_graph3 = nx.Graph()
+topo_graph3.add_edges_from([(0,1), (1,2), (2,3), (3,4), (4,0), (1,3)])
+circuit3 = Circuit(5, topo_graph3)
+circuit3.add_op(U(1.0, 2.0, 3.0), 0)
+circuit3.add_op(H, 3)
+circuit3.add_op(CX, 2, 0)
+circuit3.add_op(SWAP, 1, 4)
+
+CIRCUITS.append({"name": "Test Circuit 3", "circuit": circuit3, "level": 3})
 
 # ... d'autres circuits de tests peuvent être ajoutés ici

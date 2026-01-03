@@ -7,3 +7,4 @@
 .env
 env/
 resource/circuits/data_folder
+brouillon.py

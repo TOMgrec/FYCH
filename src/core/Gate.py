@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 from src.utils.linked_list import LinkedList
 import qiskit as qk
 import json
+import numpy as np
 
 
 CLIFFORD_T_GATESET = ["H", "S", "Sdg", "T", "Tdg", "CX"]
@@ -25,11 +26,22 @@ def decompose_gate_from_json(gate, qubits:list[int], base_data:dict) -> 'OpList'
     for step in gate_data["decomposition"]:
         step_gate_name = step["gate"]
         step_qubits = [qubits[i] for i in step["qubits"]]
-        step_params = step["params"]
         step_gate_class = GATE_LOOKUP.get(step_gate_name)
+
+        resolved_params = []
+        for p in step["params"]:
+            if p == "theta":
+                resolved_params.append(gate.theta + np.pi)
+            elif p == "phi":
+                resolved_params.append(gate.phi + 3*np.pi)
+            elif p == "lam":
+                resolved_params.append(gate.lam)
+            else:
+                resolved_params.append(p)
+
         if step_gate_class is None:
             raise ValueError(f"Gate {step_gate_name} non reconnue")
-        op_list.append(Op(step_gate_class(*step_params), *step_qubits))
+        op_list.append(Op(step_gate_class(*resolved_params), *step_qubits))
 
     return op_list
 
@@ -65,6 +77,10 @@ class Gate(ABC):
         
     @abstractmethod
     def isPauli(self):
+        pass
+
+    @abstractmethod
+    def isClifford(self):
         pass
 
     @abstractmethod
@@ -107,7 +123,10 @@ class H(Gate):
         return(self.NAME)
 
     def isPauli(self):
-        return 1
+        return False
+
+    def isClifford(self):
+        return True
 
     def nbqubits(self):
         return self.NQUBITS
@@ -127,8 +146,11 @@ class X(Gate):
     def __str__(self):
         return(self.NAME)
 
+    def isClifford(self):
+        return True
+
     def isPauli(self):
-        return 1
+        return True
 
     def nbqubits(self):
         return self.NQUBITS
@@ -148,14 +170,18 @@ class SX(Gate):
     def __str__(self):
         return(self.NAME)
 
+    def isClifford(self):
+        return False
+
     def isPauli(self):
-        return 1
+        return False
 
     def nbqubits(self):
         return self.NQUBITS
     
     def toQiskit(self, qubits, circuit):
         circuit.sx(qubits[0])
+
 
 class Y(Gate):
 
@@ -168,8 +194,11 @@ class Y(Gate):
     def __str__(self):
         return(self.NAME)
 
+    def isClifford(self):
+        return True
+
     def isPauli(self):
-        return 1
+        return True
 
     def nbqubits(self):
         return self.NQUBITS
@@ -189,8 +218,11 @@ class Z(Gate):
     def __str__(self):
         return(self.NAME)
 
+    def isClifford(self):
+        return True
+
     def isPauli(self):
-        return 1
+        return True
 
     def nbqubits(self):
         return self.NQUBITS
@@ -210,8 +242,11 @@ class T(Gate):
     def __str__(self):
         return(self.NAME)
 
+    def isClifford(self):
+        return False
+
     def isPauli(self):
-        return 1
+        return False
 
     def nbqubits(self):
         return self.NQUBITS
@@ -231,8 +266,11 @@ class S(Gate):
     def __str__(self):
         return(self.NAME)
 
+    def isClifford(self):
+        return True
+
     def isPauli(self):
-        return 1
+        return False
 
     def nbqubits(self):
         return self.NQUBITS
@@ -253,8 +291,11 @@ class RZ(Gate):
     def __str__(self):
         return(self.NAME)
 
+    def isClifford(self):
+        return False        # RZ n'est une Clifford que pour theta multiple de pi/2
+
     def isPauli(self):
-        return 1
+        return False
 
     def nbqubits(self):
         return self.NQUBITS
@@ -266,6 +307,39 @@ class RZ(Gate):
         from src.core.operation import Op, OpList
         return OpList(max(qubits)+1, Op(self, qubits[0]))
 
+
+class U(Gate):
+    
+    NQUBITS = 1
+    GEN_NAME = "U"
+
+    def __init__(self, theta, phi, lam):
+        self.theta = theta
+        self.phi = phi
+        self.lam = lam
+        self.NAME = f"U({self.theta, self.phi, self.lam})"
+
+    def __str__(self):
+        return(self.NAME)
+
+    def isClifford(self):
+        return False        # sauf pour des angles particuliers
+
+    def isPauli(self):
+        return False
+
+    def nbqubits(self):
+        return self.NQUBITS
+    
+    def toQiskit(self, qubits, circuit):
+        circuit.u(self.theta, self.phi, self.lam, qubits[0])
+    
+    def matrix(self):
+        t, p, l = self.theta, self.phi, self.lam
+        return np.array([
+            [np.cos(t/2), -np.exp(1j*l)*np.sin(t/2)],
+            [np.exp(1j*p)*np.sin(t/2), np.exp(1j*(p+l))*np.cos(t/2)]
+        ])
 
 
 # Portes à 2 qubits
@@ -281,8 +355,11 @@ class CX(Gate):
     def __str__(self):
         return(self.NAME)
 
+    def isClifford(self):
+        return True
+
     def isPauli(self):
-        return 0
+        return False
 
     def nbqubits(self):
         return self.NQUBITS
@@ -301,8 +378,11 @@ class SWAP(Gate):
     def __str__(self):
         return(self.NAME)
 
+    def isClifford(self):
+        return True
+
     def isPauli(self):
-        return 0
+        return False
 
     def nbqubits(self):
         return self.NQUBITS
@@ -326,8 +406,11 @@ class CCX(Gate):
     def __str__(self):
         return(self.NAME)
 
+    def isClifford(self):
+        return True
+
     def isPauli(self):
-        return 0
+        return False
 
     def nbqubits(self):
         return self.NQUBITS
@@ -344,8 +427,9 @@ GATE_LOOKUP = {
     "Y": Y,
     "Z": Z,
     "T": T,
-    "CX": CX,
     "RZ": RZ,
+    "U" : U,
+    "CX": CX,
     "SWAP": SWAP,
     "CCX" : CCX
 }

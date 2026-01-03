@@ -6,10 +6,9 @@ import requests
 import zipfile
 import os
 import time
+import sys
 
-PATH = "resource/circuits/"
-
-
+PATH = os.path.dirname(os.path.abspath(__file__))
 
 # List of dataset parameters (data, type, fidelity)
 datasets = [
@@ -37,7 +36,10 @@ datasets = [
 ]
 
 base_url = "https://qulacs-quantum-datasets.s3.us-west-1.amazonaws.com/"
-extract_path = PATH+"data_folder"  # Folder where the extracted files will be stored
+extract_path = os.path.join(PATH, "data_folder")  # Folder where the extracted files will be stored
+
+print('extract path is', extract_path)
+sys.exit()
 
 # Create the extraction folder if it doesn't exist
 if not os.path.exists(extract_path):
