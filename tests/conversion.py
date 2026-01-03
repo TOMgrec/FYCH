@@ -52,3 +52,13 @@ def decompose_swap1_test(circuit: Circuit) -> bool:
     op1 = Operator(cq1)
     op2 = Operator(cq2)
     return op1.equiv(op2)
+
+def fusion_test(circuit: Circuit) -> bool:
+    cq1 = circuit.toQiskit()
+    t = Transpiler(circuit)
+    t.fusion()
+    c2 = t.get_circuit()
+    cq2 = c2.toQiskit()
+    op1 = Operator(cq1)
+    op2 = Operator(cq2)
+    return op1.equiv(op2)

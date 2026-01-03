@@ -58,3 +58,5 @@ class Circuit:
         return str(self.toQiskit())
 
 
+    def gate_count(self):
+        return self.ops.length

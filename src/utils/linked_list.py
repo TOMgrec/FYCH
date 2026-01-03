@@ -24,7 +24,8 @@ class LinkedList(Generic[T]):
 
     def __init__(self):
         self.head = None
-        self.tail = None 
+        self.tail = None
+        self.length = 0
 
     def append(self, value: T):
         """Ajoute un nouvel élément à la fin de la liste."""
@@ -35,6 +36,8 @@ class LinkedList(Generic[T]):
         else:
             self.tail.next = new_node
             self.tail = new_node
+        self.length += 1
+
 
     def prepend(self, value: T):
         """Ajoute un nouvel élément au début de la liste."""
@@ -45,6 +48,8 @@ class LinkedList(Generic[T]):
         else:
             new_node.next = self.head
             self.head = new_node
+        self.length += 1
+
 
     def insert(self, node: Node[T], value: T):
         """Insère un élément après le nœud donné. Retourne le nœud inséré."""
@@ -59,6 +64,7 @@ class LinkedList(Generic[T]):
             node.next = new_node
             if new_node.next is None:
                 self.tail = new_node
+        self.length += 1
         return new_node
 
 
@@ -72,6 +78,7 @@ class LinkedList(Generic[T]):
         
         return node
     
+
     def delete_next(self, prev: Node[T]):
         """Supprime le nœud suivant le nœud donné."""
         if prev is None or prev.next is None:
@@ -80,6 +87,7 @@ class LinkedList(Generic[T]):
         prev.next = to_delete.next
         if to_delete == self.tail:
             self.tail = prev
+        self.length -= 1
 
     def display(self):
         elems = []

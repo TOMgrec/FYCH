@@ -10,7 +10,6 @@ class Transpiler:
         self.circuit = copy.deepcopy(circuit)
         self.base = IBM_GATESET
 
-
     def set_base(self, base: List[str]):
         self.base = base
     
@@ -19,6 +18,13 @@ class Transpiler:
     
     def set_topology(self, topo: nx.Graph):
         self.circuit.topo = topo
+
+    def get_circuit(self):
+        return self.circuit
+
+
+### étapes de la transpilation
+
 
     def decompose(self):
         prev = None
@@ -31,13 +37,6 @@ class Transpiler:
 
         print(f"Décomposition dans la base {[g for g in self.base]}")
         return self  
-
-    def reordonner(self):
-        print("Réordonnancement appliqué")
-        return self
-
-    def get_circuit(self):
-        return self.circuit
 
 
     def swap1(self):
@@ -72,3 +71,42 @@ class Transpiler:
         return self
 
 
+    def fusion(self):
+        identity = {H, X, Y, Z, CX, SWAP}
+
+        prev = None
+        current = self.circuit.ops.head
+
+        while current and current.next:
+            op1 = current.value
+            op2 = current.next.value
+
+            g1, g2 = op1.get_gate(), op2.get_gate()
+
+            if (
+                type(g1) == type(g2)
+                and type(g1) in identity
+                and (op1.get_qubits() == op2.get_qubits()
+                     or (isinstance(g1, SWAP) and op1.get_qubits()==op2.get_qubits()[::-1])
+                )
+            ):
+                next_node = current.next.next
+
+                if prev is None:
+                    self.circuit.ops.head = next_node
+                else:
+                    prev.next = next_node
+
+                current = next_node
+            else:
+                prev = current
+                current = current.next
+
+        print(f"Fusion de portes redondantes")
+        return self
+
+
+### transpilation globale
+
+    def transpile(self):
+        return self.fusion().decompose().swap1().fusion()

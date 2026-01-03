@@ -31,6 +31,8 @@ def decompose_gate_from_json(gate, qubits:list[int], base_data:dict) -> 'OpList'
         resolved_params = []
         for p in step["params"]:
             if p == "theta":
+                resolved_params.append(gate.theta)
+            elif p == "thetaU":
                 resolved_params.append(gate.theta + np.pi)
             elif p == "phi":
                 resolved_params.append(gate.phi + 3*np.pi)

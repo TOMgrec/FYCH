@@ -1,7 +1,11 @@
 # Contient une liste de circuits de tests
 from src.core.circuit import Circuit
 from src.core.gate import *
+from src.core.operation import Op
 import networkx as nx
+import numpy as np
+import random as rd
+from src.core.transpiler import Transpiler
 
 CIRCUITS:list[dict["name":str, "circuit":Circuit, "code": str]] = []
 
@@ -28,20 +32,43 @@ circuit2.add_op(CCX, 0, 1, 2)
 circuit2.add_op(H, 3)
 circuit2.add_op(CX, 2, 4)
 circuit2.add_op(SWAP, 1, 4)
+circuit2.add_op(RZ(np.pi/2), 1)
 
 CIRCUITS.append({"name": "Test Circuit 2", "circuit": circuit2, "code": "2"})
 
 
-# Circuit de test 3 : circuit avec porte U et d'autres opérations
+# Circuit de test 3 : circuit avec porte U et d'autres opérations, et des portes à fusionner
 
 topo_graph3 = nx.Graph()
-topo_graph3.add_edges_from([(0,1), (1,2), (2,3), (3,4), (4,0), (1,3)])
+topo_graph3.add_edges_from([(0,1), (1,2), (2,3), (3,4)])
 circuit3 = Circuit(5, topo_graph3)
-circuit3.add_op(U(1.0, 2.0, 3.0), 0)
+circuit3.add_op(U(1.0, 2.0, 3.0), 4)
+circuit3.add_op(H, 3)
 circuit3.add_op(H, 3)
 circuit3.add_op(CX, 2, 0)
+circuit3.add_op(CX, 3, 0)
 circuit3.add_op(SWAP, 1, 4)
+circuit3.add_op(SWAP, 4, 1)
 
 CIRCUITS.append({"name": "Test Circuit 3", "circuit": circuit3, "code": "3"})
 
+
+# Circuit de test 4 : circuit de grande taille avec toutes les opérations vues jusqu'ici
+
+gates = [H, X, SX, Y, Z, T, CX, SWAP, CCX]
+
+n = rd.choice(range(4, 10))    # entre 5 et 10 qubits
+topo_graph4 = nx.Graph()
+topo_graph4.add_edges_from([(i, i+1) for i in range(n-1)])   # topologie linéaire
+
+circuit4 = Circuit(n, topo_graph4)
+
+for _ in range(20):
+    gate = rd.choice(gates)
+    k = gate.NQUBITS                  # ton __init__ gère classe ou instance
+    qubits = tuple(rd.sample(range(n), k))
+    circuit4.add_op(gate, *qubits)
+
+CIRCUITS.append({"name": "Test Circuit 4", "circuit": circuit4, "code": "4"})
+    
 # ... d'autres circuits de tests peuvent être ajoutés ici
