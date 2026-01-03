@@ -1,19 +1,62 @@
 from tests.circuit_list import CIRCUITS
 from tests.conversion import decompose_test, swap1_test, decompose_swap1_test
 from tests.qiskit_liaison import verify_qiskit_to_circuit_conversion
+import sys
+import argparse
 
 TESTS = [
-    {"name": "Décomposition", "func": decompose_test},
-    {"name": "Swap1", "func": swap1_test},
-    {"name": "Décomposition + Swap1", "func": decompose_swap1_test},
-    {"name": "Qiskit Link", "func": verify_qiskit_to_circuit_conversion}
+    {"name": "Décomposition", "func": decompose_test, "code": "d"},
+    {"name": "Swap1", "func": swap1_test, "code": "s1"},
+    {"name": "Décomposition + Swap1", "func": decompose_swap1_test, "code": "ds1"},
+    {"name": "Qiskit Link", "func": verify_qiskit_to_circuit_conversion, "code": "q"}
 ]
 
 if __name__ == "__main__":
-    failed_tests = [[] for _ in TESTS]
-    for i,test in enumerate(TESTS):
-        print(f"====== Exécution du test {test['name']} ======")
-        for acirc in CIRCUITS:
+
+    parser = argparse.ArgumentParser(description="Lancer des tests sur certains circuits")
+    parser.add_argument("--tests", nargs="+", help="Codes des tests à lancer")
+    parser.add_argument("--circuits", nargs="+", help="Codes des circuits à utiliser")
+
+    args = parser.parse_args()
+
+    # Sélection des tests
+    print("\n====== Tests exécutés ======\n")
+    if not args.tests:
+        selected_tests = TESTS
+        print('Tous :')
+    else:
+        selected_tests = []
+        for code in args.tests:
+            matched = [t for t in TESTS if t["code"] == code]
+            if matched:
+                selected_tests.extend(matched)
+            else:
+                print(f"Aucun test correspondant au code '{code}'.")
+                sys.exit()
+    for test in selected_tests:
+        print(" -", test["name"])
+
+    # Sélection des circuits
+    print("\n====== Circuits testés ======\n")
+    if not args.circuits:
+        selected_circuits = selected_circuits
+        print('Tous :')
+    else:
+        selected_circuits = []
+        for code in args.circuits:
+            matched = [c for c in CIRCUITS if c["code"] == code]
+            if matched:
+                selected_circuits.extend(matched)
+            else:
+                print(f"Aucun test correspondant au code '{code}'.")
+                sys.exit()
+    for circuit in selected_circuits:
+        print(" -", circuit["name"])
+
+    failed_tests = [[] for _ in selected_tests]
+    for i,test in enumerate(selected_tests):
+        print(f"\n====== Exécution du test {test['name']} ======\n")
+        for acirc in selected_circuits:
             print(f"------ Sur {acirc['name']} ------")
             circuit = acirc["circuit"]
             if test["func"](circuit):
@@ -24,12 +67,13 @@ if __name__ == "__main__":
             print()
     
     print("\n====== Résultats des tests ======")
-    for i,test in enumerate(TESTS):
+    for i,test in enumerate(selected_tests):
         if not failed_tests[i]:
             print(f"\n'{test['name']}' : OK")
         else:
             print(f"\n'{test['name']}' : ÉCHEC")
-            print(f" -> Total échoués : {len(failed_tests[i])} sur {len(CIRCUITS)}")
+            print(f" -> Total échoués : {len(failed_tests[i])} sur {len(selected_circuits)}")
             print(" -> Circuits échoués :")
             for cname in failed_tests[i]:
                 print(f"    - {cname}")
+    print()

@@ -3,7 +3,7 @@ from src.core.circuit import Circuit
 from src.core.gate import *
 import networkx as nx
 
-CIRCUITS:list[dict["name":str, "circuit":Circuit, "level": int]] = []
+CIRCUITS:list[dict["name":str, "circuit":Circuit, "code": str]] = []
 
 # Circuit de test 1 : simple circuit avec SWAP et CX
 
@@ -16,7 +16,7 @@ circuit1.add_op(Y, 3)
 circuit1.add_op(H, 2)
 circuit1.add_op(CX, 0, 2)
 
-CIRCUITS.append({"name": "Test Circuit 1", "circuit": circuit1, "level": 1})
+CIRCUITS.append({"name": "Test Circuit 1", "circuit": circuit1, "code": "1"})
 
 
 # Circuit de test 2 : circuit avec Toffoli et plusieurs opérations
@@ -29,7 +29,7 @@ circuit2.add_op(H, 3)
 circuit2.add_op(CX, 2, 4)
 circuit2.add_op(SWAP, 1, 4)
 
-CIRCUITS.append({"name": "Test Circuit 2", "circuit": circuit2, "level": 2})
+CIRCUITS.append({"name": "Test Circuit 2", "circuit": circuit2, "code": "2"})
 
 
 # Circuit de test 3 : circuit avec porte U et d'autres opérations
@@ -42,6 +42,6 @@ circuit3.add_op(H, 3)
 circuit3.add_op(CX, 2, 0)
 circuit3.add_op(SWAP, 1, 4)
 
-CIRCUITS.append({"name": "Test Circuit 3", "circuit": circuit3, "level": 3})
+CIRCUITS.append({"name": "Test Circuit 3", "circuit": circuit3, "code": "3"})
 
 # ... d'autres circuits de tests peuvent être ajoutés ici
