@@ -24,14 +24,14 @@ class Circuit:
     def print_ops(self):
         print(self.ops)
 
-    def toQiskit(self):
+    def toQiskit(self) -> qk.QuantumCircuit:
         circuit = qk.QuantumCircuit(self.nbqubits)
         for op in self.ops:
             op.get_gate().toQiskit(op.get_qubits(), circuit)
         return circuit
     
     @staticmethod
-    def fromQiskit(circuit: qk.QuantumCircuit, topo: Topology):
+    def fromQiskit(circuit: qk.QuantumCircuit, topo: Topology) -> 'Circuit':
         data = circuit.data
         res = Circuit(circuit.num_qubits, topo)
         for instruction in data:
@@ -58,5 +58,5 @@ class Circuit:
         return str(self.toQiskit())
 
 
-    def gate_count(self):
+    def gate_count(self) -> int:
         return self.ops.length
