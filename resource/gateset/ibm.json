@@ -132,7 +132,7 @@
                     {
                         "gate": "RZ",
                         "qubits": [0],
-                        "params": ["thetaU"]
+                        "params": ["theta+pi"]
                     },
                     {
                         "gate": "SX",
@@ -142,7 +142,7 @@
                     {
                         "gate": "RZ",
                         "qubits": [0],
-                        "params": ["phi"]
+                        "params": ["phi+3pi"]
                     }
                 ]
             },
