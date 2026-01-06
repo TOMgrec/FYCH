@@ -1,5 +1,5 @@
 from tests.circuit_list import CIRCUITS
-from tests.conversion import decompose_test, swap1_test, decompose_swap1_test, fusion_test
+from tests.conversion import decompose_test, swap1_test, decompose_swap1_test, fusion_test, reordonnancement_naif1_test
 from tests.qiskit_liaison import verify_qiskit_to_circuit_conversion
 import sys
 import argparse
@@ -9,7 +9,8 @@ TESTS = [
     {"name": "Swap1", "func": swap1_test, "code": "s1"},
     {"name": "Décomposition + Swap1", "func": decompose_swap1_test, "code": "ds1"},
     {"name": "Qiskit Link", "func": verify_qiskit_to_circuit_conversion, "code": "q"},
-    {"name": "Fusion", "func": fusion_test, "code": "f"}
+    {"name": "Fusion", "func": fusion_test, "code": "f"},
+    {"name": "Réordonnancement Naïf 1", "func": reordonnancement_naif1_test, "code": "r1"}
 ]
 
 if __name__ == "__main__":
