@@ -1,4 +1,4 @@
-from src.core.gate import Gate, SWAP
+from src.core.Gate import Gate, SWAP
 from src.utils.linked_list import LinkedList, Node
 import networkx as nx
 

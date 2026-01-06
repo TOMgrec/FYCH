@@ -4,7 +4,7 @@ from pyzx import Circuit as ZXCircuit
 from .zx_weighted import ZXWeighted
 from .meta_graph import SpiderInfo
 from pyzx import simplify as sp
-from src.core.circuit import Circuit
+from src.core.Circuit import Circuit
 
 
 class Enveloppe:

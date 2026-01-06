@@ -1,11 +1,11 @@
 # Contient une liste de circuits de tests
-from src.core.circuit import Circuit
-from src.core.gate import *
-from src.core.operation import Op
+from src.core.Circuit import Circuit
+from src.core.Gate import *
+from src.core.Operation import Op
 import networkx as nx
 import numpy as np
 import random as rd
-from src.core.transpiler import Transpiler
+from src.core.Transpiler import Transpiler
 
 CIRCUITS:list[dict["name":str, "circuit":Circuit, "code": str]] = []
 

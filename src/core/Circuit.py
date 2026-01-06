@@ -1,7 +1,7 @@
-from src.core.gate import *
-from src.core.operation import *
+from src.core.Gate import *
+from src.core.Operation import *
 import qiskit as qk
-from src.core.topology import Topology
+from src.core.Topology import Topology
 import sys
 
 class Circuit:

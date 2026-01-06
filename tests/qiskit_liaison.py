@@ -1,4 +1,4 @@
-from src.core.circuit import Circuit
+from src.core.Circuit import Circuit
 
 def verify_qiskit_to_circuit_conversion(circuit: Circuit) -> bool:
     print(circuit)
