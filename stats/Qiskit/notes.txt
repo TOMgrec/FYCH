@@ -1,0 +1,2 @@
+Pour l'instant, la référence extérieure est le transpilateur de Qiskit.
+Nous utiliserons peut-être Cirq, celui de Google, en particulier pour une topologie de puce de Google.

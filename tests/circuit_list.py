@@ -57,6 +57,7 @@ CIRCUITS.append({"name": "Test Circuit 3", "circuit": circuit3, "code": "3"})
 
 gates = [H, X, SX, Y, Z, T, CX, SWAP, CCX]
 
+rd.seed(42)
 n = rd.choice(range(4, 10))    # entre 5 et 10 qubits
 topo_graph4 = nx.Graph()
 topo_graph4.add_edges_from([(i, i+1) for i in range(n-1)])   # topologie linéaire

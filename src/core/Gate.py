@@ -78,11 +78,11 @@ class Gate(ABC):
         pass
         
     @abstractmethod
-    def isPauli(self):
+    def is_pauli(self):
         pass
 
     @abstractmethod
-    def isClifford(self):
+    def is_clifford(self):
         pass
 
     @abstractmethod
@@ -124,10 +124,10 @@ class H(Gate):
     def __str__(self):
         return(self.NAME)
 
-    def isPauli(self):
+    def is_pauli(self):
         return False
 
-    def isClifford(self):
+    def is_clifford(self):
         return True
 
     def nbqubits(self):
@@ -148,10 +148,10 @@ class X(Gate):
     def __str__(self):
         return(self.NAME)
 
-    def isClifford(self):
+    def is_clifford(self):
         return True
 
-    def isPauli(self):
+    def is_pauli(self):
         return True
 
     def nbqubits(self):
@@ -172,10 +172,10 @@ class SX(Gate):
     def __str__(self):
         return(self.NAME)
 
-    def isClifford(self):
+    def is_clifford(self):
         return False
 
-    def isPauli(self):
+    def is_pauli(self):
         return False
 
     def nbqubits(self):
@@ -196,10 +196,10 @@ class Y(Gate):
     def __str__(self):
         return(self.NAME)
 
-    def isClifford(self):
+    def is_clifford(self):
         return True
 
-    def isPauli(self):
+    def is_pauli(self):
         return True
 
     def nbqubits(self):
@@ -220,10 +220,10 @@ class Z(Gate):
     def __str__(self):
         return(self.NAME)
 
-    def isClifford(self):
+    def is_clifford(self):
         return True
 
-    def isPauli(self):
+    def is_pauli(self):
         return True
 
     def nbqubits(self):
@@ -244,10 +244,10 @@ class T(Gate):
     def __str__(self):
         return(self.NAME)
 
-    def isClifford(self):
+    def is_clifford(self):
         return False
 
-    def isPauli(self):
+    def is_pauli(self):
         return False
 
     def nbqubits(self):
@@ -268,10 +268,10 @@ class S(Gate):
     def __str__(self):
         return(self.NAME)
 
-    def isClifford(self):
+    def is_clifford(self):
         return True
 
-    def isPauli(self):
+    def is_pauli(self):
         return False
 
     def nbqubits(self):
@@ -293,10 +293,10 @@ class RZ(Gate):
     def __str__(self):
         return(self.NAME)
 
-    def isClifford(self):
+    def is_clifford(self):
         return False        # RZ n'est une Clifford que pour theta multiple de pi/2
 
-    def isPauli(self):
+    def is_pauli(self):
         return False
 
     def nbqubits(self):
@@ -324,10 +324,10 @@ class U(Gate):
     def __str__(self):
         return(self.NAME)
 
-    def isClifford(self):
+    def is_clifford(self):
         return False        # sauf pour des angles particuliers
 
-    def isPauli(self):
+    def is_pauli(self):
         return False
 
     def nbqubits(self):
@@ -357,10 +357,10 @@ class CX(Gate):
     def __str__(self):
         return(self.NAME)
 
-    def isClifford(self):
+    def is_clifford(self):
         return True
 
-    def isPauli(self):
+    def is_pauli(self):
         return False
 
     def nbqubits(self):
@@ -380,10 +380,10 @@ class SWAP(Gate):
     def __str__(self):
         return(self.NAME)
 
-    def isClifford(self):
+    def is_clifford(self):
         return True
 
-    def isPauli(self):
+    def is_pauli(self):
         return False
 
     def nbqubits(self):
@@ -408,10 +408,10 @@ class CCX(Gate):
     def __str__(self):
         return(self.NAME)
 
-    def isClifford(self):
+    def is_clifford(self):
         return True
 
-    def isPauli(self):
+    def is_pauli(self):
         return False
 
     def nbqubits(self):
