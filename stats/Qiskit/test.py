@@ -22,7 +22,7 @@ if __name__ == '__main__':
             circuit = acirc["circuit"]
             circ_name = acirc['name']
 
-            qc = circuit.toQiskit()
+            qc = circuit.to_qiskit()
             qc_transpiled = transpile(qc, backend=backend, optimization_level=3)
 
             before[acirc["name"]] = {}

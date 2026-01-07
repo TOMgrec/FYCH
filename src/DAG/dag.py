@@ -5,7 +5,7 @@ class DAG():
 
     def __init__(self, circuit):
         self.circuit = circuit
-        self.qc = self.circuit.toQiskit()
+        self.qc = self.circuit.to_qiskit()
         self.dag = circuit_to_dag(self.qc)
     
 

@@ -90,7 +90,7 @@ class Gate(ABC):
         pass
 
     @abstractmethod
-    def toQiskit(self, qubits:list[int], circuit:qk.QuantumCircuit):
+    def to_qiskit(self, qubits:list[int], circuit:qk.QuantumCircuit):
         pass
     
     def clifford_t_decompose(self, qubits) -> 'OpList':
@@ -133,7 +133,7 @@ class H(Gate):
     def nbqubits(self):
         return self.NQUBITS
     
-    def toQiskit(self, qubits, circuit):
+    def to_qiskit(self, qubits, circuit):
         circuit.h(qubits[0])
     
 
@@ -157,7 +157,7 @@ class X(Gate):
     def nbqubits(self):
         return self.NQUBITS
 
-    def toQiskit(self, qubits, circuit):
+    def to_qiskit(self, qubits, circuit):
         circuit.x(qubits[0])
     
     
@@ -181,7 +181,7 @@ class SX(Gate):
     def nbqubits(self):
         return self.NQUBITS
     
-    def toQiskit(self, qubits, circuit):
+    def to_qiskit(self, qubits, circuit):
         circuit.sx(qubits[0])
 
 
@@ -205,7 +205,7 @@ class Y(Gate):
     def nbqubits(self):
         return self.NQUBITS
 
-    def toQiskit(self, qubits, circuit):
+    def to_qiskit(self, qubits, circuit):
         circuit.y(qubits[0])
 
 
@@ -229,7 +229,7 @@ class Z(Gate):
     def nbqubits(self):
         return self.NQUBITS
 
-    def toQiskit(self, qubits, circuit):
+    def to_qiskit(self, qubits, circuit):
         circuit.z(qubits[0])
 
 
@@ -253,7 +253,7 @@ class T(Gate):
     def nbqubits(self):
         return self.NQUBITS
 
-    def toQiskit(self, qubits, circuit):
+    def to_qiskit(self, qubits, circuit):
         circuit.t(qubits[0])
 
 
@@ -277,7 +277,7 @@ class S(Gate):
     def nbqubits(self):
         return self.NQUBITS
 
-    def toQiskit(self, qubits, circuit):
+    def to_qiskit(self, qubits, circuit):
         circuit.s(qubits[0])
     
 
@@ -302,7 +302,7 @@ class RZ(Gate):
     def nbqubits(self):
         return self.NQUBITS
     
-    def toQiskit(self, qubits, circuit):
+    def to_qiskit(self, qubits, circuit):
         circuit.rz(self.theta, qubits[0])
     
     def ibm_decompose(self, qubits):
@@ -333,7 +333,7 @@ class U(Gate):
     def nbqubits(self):
         return self.NQUBITS
     
-    def toQiskit(self, qubits, circuit):
+    def to_qiskit(self, qubits, circuit):
         circuit.u(self.theta, self.phi, self.lam, qubits[0])
     
     def matrix(self):
@@ -366,7 +366,7 @@ class CX(Gate):
     def nbqubits(self):
         return self.NQUBITS
     
-    def toQiskit(self, qubits, circuit):
+    def to_qiskit(self, qubits, circuit):
         circuit.cx(qubits[0], qubits[1])
     
     
@@ -389,7 +389,7 @@ class SWAP(Gate):
     def nbqubits(self):
         return self.NQUBITS
 
-    def toQiskit(self, qubits, circuit):
+    def to_qiskit(self, qubits, circuit):
         circuit.swap(qubits[0], qubits[1])
 
 
@@ -417,7 +417,7 @@ class CCX(Gate):
     def nbqubits(self):
         return self.NQUBITS
     
-    def toQiskit(self, qubits, circuit):
+    def to_qiskit(self, qubits, circuit):
         circuit.ccx(qubits[0], qubits[1], qubits[2])
     
 

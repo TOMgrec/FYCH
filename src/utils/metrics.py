@@ -1,7 +1,7 @@
 import qiskit as qk
 
 
-# ces métriques ne s'appliquent qu'à un circuit passé par toQiskit().
+# ces métriques ne s'appliquent qu'à un circuit passé par to_qiskit().
 
 
 def count_2(circ):
