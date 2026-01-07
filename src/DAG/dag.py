@@ -1,4 +1,4 @@
-from src.core.Circuit import Circuit
+from src.core.circuit import Circuit
 import qiskit as qk
 
 class DAG():

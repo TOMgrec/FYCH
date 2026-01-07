@@ -1,11 +1,11 @@
 # Contient une liste de circuits de tests
-from src.core.Circuit import Circuit
-from src.core.Gate import *
-from src.core.Operation import Op
+from src.core.circuit import Circuit
+from src.core.gate import *
+from src.core.operation import Op
 import networkx as nx
 import numpy as np
 import random as rd
-from src.core.Transpiler import Transpiler
+
 
 CIRCUITS:list[dict["name":str, "circuit":Circuit, "code": str]] = []
 
@@ -65,7 +65,7 @@ circuit4 = Circuit(n, topo_graph4)
 
 for _ in range(20):
     gate = rd.choice(gates)
-    k = gate.NQUBITS                  # ton __init__ gère classe ou instance
+    k = gate.NQUBITS
     qubits = tuple(rd.sample(range(n), k))
     circuit4.add_op(gate, *qubits)
 
