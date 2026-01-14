@@ -1,11 +1,6 @@
 import networkx as nx
 import matplotlib.pyplot as plt
 
-class Topology():
-
-    def __init__(self,topo : nx.Graph):
-        self.topo = topo
-        self.edges = self.topo.edges()
     
 
 # fonction qui construit la topologie de la puce la plus récente d'IBM : grille 2D de 120 qubits, 218 arêtes

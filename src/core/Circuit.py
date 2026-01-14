@@ -1,7 +1,7 @@
 from src.core.gate import *
 from src.core.operation import *
+import networkx as nx
 import qiskit as qk
-from src.core.topology import Topology
 import sys
 
 class Circuit:
@@ -9,7 +9,7 @@ class Circuit:
     Le circuit possède un nombre de qubits n numérotés de 0 à n-1
     La liste des opérations est une liste chaînée d'opérations de la forme (Gate, qubit1, (qubit2), (qubit3))
     """
-    def __init__(self, nbqubits, topo : Topology):
+    def __init__(self, nbqubits, topo : nx.Graph):
         self.ops = OpList(nbqubits)
         self.nbqubits = nbqubits
         self.topo = topo
@@ -24,14 +24,14 @@ class Circuit:
     def print_ops(self):
         print(self.ops)
 
-    def toQiskit(self) -> qk.QuantumCircuit:
+    def to_qiskit(self) -> qk.QuantumCircuit:
         circuit = qk.QuantumCircuit(self.nbqubits)
         for op in self.ops:
             op.get_gate().to_qiskit(op.get_qubits(), circuit)
         return circuit
     
     @staticmethod
-    def fromQiskit(circuit: qk.QuantumCircuit, topo: Topology) -> 'Circuit':
+    def from_qiskit(circuit: qk.QuantumCircuit, topo: nx.Graph) -> 'Circuit':
         data = circuit.data
         res = Circuit(circuit.num_qubits, topo)
         for instruction in data:
