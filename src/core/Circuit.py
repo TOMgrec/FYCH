@@ -27,7 +27,7 @@ class Circuit:
     def toQiskit(self) -> qk.QuantumCircuit:
         circuit = qk.QuantumCircuit(self.nbqubits)
         for op in self.ops:
-            op.get_gate().toQiskit(op.get_qubits(), circuit)
+            op.get_gate().to_qiskit(op.get_qubits(), circuit)
         return circuit
     
     @staticmethod
@@ -55,7 +55,7 @@ class Circuit:
 
 
     def __str__(self):
-        return str(self.toQiskit())
+        return str(self.to_qiskit())
 
 
     def gate_count(self) -> int:

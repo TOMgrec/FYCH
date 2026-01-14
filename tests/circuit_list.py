@@ -5,7 +5,7 @@ from src.core.operation import Op
 import networkx as nx
 import numpy as np
 import random as rd
-from src.core.transpiler import Transpiler
+
 
 CIRCUITS:list[dict["name":str, "circuit":Circuit, "code": str]] = []
 
@@ -57,6 +57,7 @@ CIRCUITS.append({"name": "Test Circuit 3", "circuit": circuit3, "code": "3"})
 
 gates = [H, X, SX, Y, Z, T, CX, SWAP, CCX]
 
+rd.seed(42)
 n = rd.choice(range(4, 10))    # entre 5 et 10 qubits
 topo_graph4 = nx.Graph()
 topo_graph4.add_edges_from([(i, i+1) for i in range(n-1)])   # topologie linéaire
@@ -65,7 +66,7 @@ circuit4 = Circuit(n, topo_graph4)
 
 for _ in range(20):
     gate = rd.choice(gates)
-    k = gate.NQUBITS                  # ton __init__ gère classe ou instance
+    k = gate.NQUBITS
     qubits = tuple(rd.sample(range(n), k))
     circuit4.add_op(gate, *qubits)
 

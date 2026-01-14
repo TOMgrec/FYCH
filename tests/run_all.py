@@ -12,6 +12,7 @@ TESTS = [
     {"name": "Fusion", "func": fusion_test, "code": "f"}
 ]
 
+
 if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="Lancer des tests sur certains circuits")
@@ -49,11 +50,12 @@ if __name__ == "__main__":
             if matched:
                 selected_circuits.extend(matched)
             else:
-                print(f"Aucun test correspondant au code '{code}'.")
+                print(f"Aucun circuit correspondant au code '{code}'.")
                 sys.exit()
     for circuit in selected_circuits:
         print(" -", circuit["name"])
-
+    
+    
     failed_tests = [[] for _ in selected_tests]
     for i,test in enumerate(selected_tests):
         print(f"\n====== Exécution du test {test['name']} ======\n")
