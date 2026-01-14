@@ -14,14 +14,23 @@
 
 # B. 
 
+
+### IMPLÉMENTATION ###
+
+# A. Mappings #
+
+Les mappings sont des listes de taille n qui donnent la transformation : [qubits logique] -> [qubits physique].
 """
 
 from src.core.circuit import Circuit
 import networkx as nx
 from networkx.algorithms.isomorphism import GraphMatcher
+from src.utils.mapping import Mapping
 
 
-def _prio_2_gates(circuit: Circuit) -> tuple[ list[list[tuple[int,int]]], dict[tuple[int,int],float]]:
+
+
+def _prio_2_gates(circuit: Circuit) -> tuple[ list[list[tuple[int,int]]], dict[tuple[int,int],float] ]:
     """Calcule la priorité des portes et les groupent ainsi. Les trie ensuite par la somme des priorités.
 
     Args:
@@ -46,6 +55,8 @@ def _prio_2_gates(circuit: Circuit) -> tuple[ list[list[tuple[int,int]]], dict[t
         else:
             prioLayers.append([(a,b)])
             unseen = [True for _ in range(circuit.nbqubits)]
+            unseen[a] = False
+            unseen[b] = False
     edgeWeights = {}
     N = len(prioLayers)
     for i,layer in enumerate(prioLayers):
@@ -65,11 +76,22 @@ def hail_mapping(circuit: Circuit):
     prio2Gates, weigths = _prio_2_gates(circuit)
     topo_graph = circuit.topo
     fit_graph = nx.Graph()
-    sedges = sorted(weigths.keys(), key=lambda x : weigths[x])
+    sedges = sorted(weigths.keys(), key=lambda x : -weigths[x])
     gm = GraphMatcher(topo_graph, fit_graph)
+
     for a,b in sedges:
-        fit_graph.add_edge(a, b)
-        gm = GraphMatcher(topo_graph, fit_graph)
-        if not gm.subgraph_is_isomorphic():
-            fit_graph.remove_edge(a, b)
-    return gm.mapping
+        c_fit_graph = fit_graph.copy()
+        c_fit_graph.add_edge(a, b)
+        gm = GraphMatcher(topo_graph, c_fit_graph)
+        if gm.subgraph_is_isomorphic():
+            fit_graph.add_edge(a, b)
+    
+    gm = GraphMatcher(topo_graph, fit_graph)
+    assert( gm.subgraph_is_isomorphic() )
+    mapping = next(gm.subgraph_isomorphisms_iter())
+    full_inv_mapping = [i if not i in mapping else mapping[i] for i in range(circuit.nbqubits)]
+    full_mapping = [i for i in range(circuit.nbqubits)]
+    for i,j in mapping.items():
+        full_mapping[j] = i
+    
+    return Mapping(full_mapping)
