@@ -71,5 +71,21 @@ for _ in range(20):
     circuit4.add_op(gate, *qubits)
 
 CIRCUITS.append({"name": "Test Circuit 4", "circuit": circuit4, "code": "4"})
-    
+
+# Circuit de test 5 : circuit avec de nombreuses protes à 2 qubits
+
+n = 8
+topo_graph5 = nx.Graph()
+topo_graph5.add_edges_from([(i, (i+1)%n) for i in range(n)])   # topologie circulaire
+topo_graph5.add_edges_from([(i, (i+3)%n) for i in range(0, n, 3)])   # avec raccourcis
+
+circuit5 = Circuit(n, topo_graph5)
+
+for _ in range(20):
+    qubits = tuple(rd.sample(range(n), 2))
+    circuit5.add_op(CX, *qubits)
+
+CIRCUITS.append({"name": "Test Circuit CX", "circuit": circuit5, "code": "cx"})
+
+
 # ... d'autres circuits de tests peuvent être ajoutés ici
