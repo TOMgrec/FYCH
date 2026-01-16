@@ -13,8 +13,8 @@ class Enveloppe:
         self.circuit = circuit
         self.topo = circuit.topo
 
-        # 1) Circuit -> Qiskit circuit
-        qiskit_circ = Circuit.toQiskit(circuit)
+        # 1) your Circuit -> Qiskit circuit
+        qiskit_circ = Circuit.to_qiskit(circuit)
         qasm_str = dumps(qiskit_circ)
 
         # 2) Qiskit circuit -> PyZX Circuit via QASM

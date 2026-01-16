@@ -1,6 +1,7 @@
 from tests.circuit_list import CIRCUITS
 from tests.conversion import decompose_test, swap1_test, decompose_swap1_test, fusion_test
 from tests.qiskit_liaison import verify_qiskit_to_circuit_conversion
+from src.remapping.hail import verify_hail
 import sys
 import argparse
 
@@ -9,8 +10,10 @@ TESTS = [
     {"name": "Swap1", "func": swap1_test, "code": "s1"},
     {"name": "Décomposition + Swap1", "func": decompose_swap1_test, "code": "ds1"},
     {"name": "Qiskit Link", "func": verify_qiskit_to_circuit_conversion, "code": "q"},
-    {"name": "Fusion", "func": fusion_test, "code": "f"}
+    {"name": "Fusion", "func": fusion_test, "code": "f"},
+    {"name": "Hail", "func": verify_hail, "code": "h"},
 ]
+
 
 if __name__ == "__main__":
 
@@ -49,11 +52,12 @@ if __name__ == "__main__":
             if matched:
                 selected_circuits.extend(matched)
             else:
-                print(f"Aucun test correspondant au code '{code}'.")
+                print(f"Aucun circuit correspondant au code '{code}'.")
                 sys.exit()
     for circuit in selected_circuits:
         print(" -", circuit["name"])
-
+    
+    
     failed_tests = [[] for _ in selected_tests]
     for i,test in enumerate(selected_tests):
         print(f"\n====== Exécution du test {test['name']} ======\n")

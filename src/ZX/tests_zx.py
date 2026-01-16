@@ -1,4 +1,4 @@
-from src.ZX import enveloppe as envlp
+from src.ZX import Enveloppe as envlp
 import tests.circuit_list as clist
 import copy
 
