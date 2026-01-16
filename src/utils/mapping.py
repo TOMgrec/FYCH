@@ -4,9 +4,9 @@ class Mapping:
             self._perm = list(range(n))
             self._inv  = list(range(n))
         else:
-            self._perm = perm
+            self._perm = perm.copy()
             self._inv  = self._compute_inverse(perm)
-            assert(self._is_valid())
+            assert self._is_valid(), "Instanciation invalide"
 
     def _compute_inverse(self, perm):
         inv = [0] * len(perm)
