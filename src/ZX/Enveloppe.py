@@ -13,7 +13,7 @@ class Enveloppe:
         self.circuit = circuit
         self.topo = circuit.topo
 
-        # 1) your Circuit -> Qiskit circuit
+        # 1) Circuit -> Qiskit circuit
         qiskit_circ = Circuit.toQiskit(circuit)
         qasm_str = dumps(qiskit_circ)
 
@@ -27,19 +27,24 @@ class Enveloppe:
     def toStr(self):
         return zx.draw(self.graphzx)
         
-    def isEqual_cicuit(self,graph):
-        """retourne true si les deux circuits ZX associés aux graphs
-        sont égaux sémantiquement ie avec une unitaire identique"""
-        self.graphzx.add_missing_inputs_outputs()
-        crt = self.graphzx.circuit_from_annotated()
+    # def isEqual_cicuit(self,graph):
+    #     """retourne true si les deux circuits ZX associés aux graphs
+    #     sont égaux sémantiquement ie avec une unitaire identique"""
+    #     self.graphzx.add_missing_inputs_outputs()
+    #     crt = self.graphzx.circuit_from_annotated()
 
-        try :
-            graph.add_missing_inputs_outputs()
-            circGraph = graph.circuit_from_annotated()
-        except Exception:
-            circGraph = zx.extract_circuit(zx.simplify.to_graph_like(graph))
+    #     try :
+    #         graph.add_missing_inputs_outputs()
+    #         circGraph = graph.circuit_from_annotated()
+    #     except Exception:
+    #         circGraph = zx.extract_circuit(zx.simplify.to_graph_like(graph))
 
-        return crt.verify_equality(circGraph)
+    #     return crt.verify_equality(circGraph)
+
+    def isEqual_circuit(self, graph):
+        self.graphzx.auto_detect_io()
+        graph.auto_detect_io()
+        return zx.compare_tensors(graph, self.graphzx)
 
     def lePlusCentral(self, n : int):
 

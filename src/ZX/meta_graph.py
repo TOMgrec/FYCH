@@ -6,7 +6,7 @@ class SpiderInfo:
     logical_qubit: int | None = None
     time: int | None = None
     kind: str = ""          # e.g. "input", "Z_phase", "CNOT_ctrl", ...
-    note: str = ""          # free text, weights, whatever you want
+    note: str = ""          # free text, weights
 
 
 class MetaGraph(zx.graph.graph_s.GraphS):
