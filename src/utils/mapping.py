@@ -27,3 +27,9 @@ class Mapping:
 
     def transform(self, a, direct=True):
         return self._perm[a] if direct else self._inv[a]
+    
+    def inv(self) -> 'Mapping':
+        return Mapping(self._inv)
+
+    def copy(self) -> 'Mapping':
+        return Mapping(self._perm)
