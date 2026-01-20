@@ -35,8 +35,9 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tupl
 import uuid
 
 import pyzx as zx
-import pyzx.simplify as simp
 from pyzx.utils import EdgeType, VertexType
+from pyzx.graph.base import BaseGraph
+import src.ZX.simplifyZX as simp
 
 
 # -----------------------------
@@ -45,6 +46,7 @@ from pyzx.utils import EdgeType, VertexType
 
 SpiderFuseHook = Callable[["AnnotatedZX", int, int, str, Any], None]
 # (self, keep_vertex, removed_vertex, rule_name, match_obj)
+RemovedVertexHook = Callable[["AnnotatedZX", str, int, Optional[int], Any], None]
 
 @dataclass(frozen=True)
 class SpiderAnn:
@@ -82,10 +84,12 @@ class AnnotatedZX:
     QUBIT = "qubit"
 
     def __init__(self, g: Optional[zx.BaseGraph] = None):
-        self.g: zx.BaseGraph = g if g is not None else zx.Graph()
+        self.g: BaseGraph = g if g is not None else zx.Graph()
         self.store: Dict[str, Any] = {}  # ann_id -> rich annotation payload
         self._spider_fuse_hook: Optional[SpiderFuseHook] = None
-
+        self._removed_vertex_hook: Optional[RemovedVertexHook] = None
+        self._pivot_hook: Optional[RemovedVertexHook] = None
+        self._lcomp_hook: Optional[RemovedVertexHook] = None
     # ----------
     # Annotations
     # ----------
@@ -125,6 +129,7 @@ class AnnotatedZX:
         """modifie le store pour que self.store[ann_id] = payload
         Returns ann_id used.
         """
+        self._set_qubit_vertex(v)
         aid = ann_id or self._new_ann_id()
         self.store[aid] = payload
         self._set_ann_id(v, aid)
@@ -140,10 +145,7 @@ class AnnotatedZX:
     def move_annotation(self, src: int, dst: int, *, clear_src: bool = True) -> None:
         """Move ann_id reference from vertex src to vertex dst (payload remains in self.store)."""
         aid = self._ann_id(src)
-        qb = self._qubit_vertex(src)
         if aid is None:
-            return
-        if qb is None:
             return
         self._set_ann_id(dst, aid)
         self._set_qubit_vertex(dst)
@@ -170,55 +172,73 @@ class AnnotatedZX:
                     continue
                 self.set_ann(v, int(self.g.qubit(v)))
 
+    def set_removed_vertex_hook(self, hook: Optional[RemovedVertexHook]) -> None:
+        self._removed_vertex_hook = hook
 
+    def set_pivot_hook(self, hook: Optional[RemovedVertexHook]) -> None:
+        self._pivot_hook = hook
+
+    def set_lcomp_hook(self, hook: Optional[RemovedVertexHook]) -> None:
+        self._lcomp_hook = hook
+
+    # NEW: internal dispatch
+    def _call_removed_hook(self, rule: str, removed_v: int, target_v: Optional[int], match: Any) -> None:
+        if self._removed_vertex_hook is not None:
+            self._removed_vertex_hook(self, rule, removed_v, target_v, match)
+
+        if rule == "pivot_simp" and self._pivot_hook is not None:
+            self._pivot_hook(self, rule, removed_v, target_v, match)
+
+        if rule == "lcomp_simp" and self._lcomp_hook is not None:
+            self._lcomp_hook(self, rule, removed_v, target_v, match)
     # --------------------------------
     # Display
     # --------------------------------
 
-    def display(
-        self,
-        *,
-        show_annotations: bool = True,
-        annotation_formatter: Optional[Callable[[Any], str]] = None,
-        figsize: tuple = (8, 6),
-    ) -> None:
-        """
-        Display the ZX graph with optional annotation labels.
+    # def display(
+    #     self,
+    #     *,
+    #     show_annotations: bool = True,
+    #     annotation_formatter: Optional[Callable[[Any], str]] = None,
+    #     figsize: tuple = (8, 6),
+    # ) -> None:
+    #     """
+    #     Display the ZX graph with optional annotation labels.
 
-        Parameters
-        ----------
-        show_annotations:
-            If True, show annotation text on vertices.
-        annotation_formatter:
-            Function payload -> string. Defaults to str(payload).
-        figsize:
-            Figure size for matplotlib backend.
-        """
-        if annotation_formatter is None:
-            annotation_formatter = lambda x: str(x)
+    #     Parameters
+    #     ----------
+    #     show_annotations:
+    #         If True, show annotation text on vertices.
+    #     annotation_formatter:
+    #         Function payload -> string. Defaults to str(payload).
+    #     figsize:
+    #         Figure size for matplotlib backend.
+    #     """
+    #     if annotation_formatter is None:
+    #         annotation_formatter = lambda x: str(x)
 
-        # Build a temporary vdata label for drawing
-        temp_key = "__ann_label__"
+    #     # Build a temporary vdata label for drawing
+    #     temp_key = "__ann_label__"
 
-        if show_annotations:
-            # for v in self.g.vertices():
-            #     ann = self.get_ann(v, None)
-            #     if ann is not None:
-            #         self.g.set_vdata(v, temp_key, annotation_formatter(ann))
-            self.set_all_vertex_label()
+    #     if show_annotations:
+    #         # for v in self.g.vertices():
+    #         #     ann = self.get_ann(v, None)
+    #         #     if ann is not None:
+    #         #         self.g.set_vdata(v, temp_key, annotation_formatter(ann))
+    #         self.set_all_vertex_label()
 
-        # Draw
-        zx.draw(
-            self.g,
-            labels=show_annotations,
-            figsize=figsize
-        )
+    #     # Draw
+    #     zx.draw(
+    #         self.g,
+    #         labels=show_annotations,
+    #         figsize=figsize
+    #     )
 
-        # Cleanup temporary labels
-        # if show_annotations:
-        #     for v in self.g.vertices():
-        #         if temp_key in self.g.vdata_keys(v):
-        #             self.g.set_vdata(v, temp_key, None)
+    #     # Cleanup temporary labels
+    #     # if show_annotations:
+    #     #     for v in self.g.vertices():
+    #     #         if temp_key in self.g.vdata_keys(v):
+    #     #             self.g.set_vdata(v, temp_key, None)
 
 
     def display2(self, *, show_annotations: bool = True, figsize=(8, 6)) -> None:
@@ -307,6 +327,7 @@ class AnnotatedZX:
         check_semantic: bool = True,
         check_annotations: bool = True,
         preserve_scalar: bool = True,
+        annotation_eq: Optional[Callable[[Any,Any],bool]] = None
     ) -> bool:
         """
         Test equality of two AnnotatedZX graphs.
@@ -673,7 +694,6 @@ class AnnotatedZX:
         """A 'full_reduce'-style loop:
         - Reuses simplify passes as much as possible
         - Routes ALL spider fusions through spider_simp_hooked()
-        - Never calls simp.spider_simp()
 
         spider_safety_loop:
           If True, we repeatedly apply spider_simp_hooked() to a fixpoint
@@ -698,12 +718,12 @@ class AnnotatedZX:
             # 2) Spider fusions HOOKED (possibly to fixpoint)
             if spider_safety_loop:
                 while True:
-                    c = self.spider_simp_hooked(num=spider_num)
+                    c = apply(simp.spider_simp)
                     if not c:
                         break
                     changed_round |= c
             else:
-                changed_round |= self.spider_simp_hooked(num=spider_num)
+                changed_round |= apply(simp.spider_simp)
 
             # 3) Other powerful passes (reuse PyZX)
             changed_round |= apply(simp.pivot_simp)
@@ -714,7 +734,7 @@ class AnnotatedZX:
             # 4) Another safety spider sweep (optional but recommended)
             if spider_safety_loop:
                 while True:
-                    c = self.spider_simp_hooked(num=spider_num)
+                    c = apply(simp.spider_simp)
                     if not c:
                         break
                     changed_round |= c
@@ -729,6 +749,50 @@ class AnnotatedZX:
 # -----------------------------
 # Example custom spider fuse hook
 # -----------------------------
+
+def origin_qubit_removed_vertex_hook(ax: AnnotatedZX, rule: str, removed: int, target: Optional[int], match: Any) -> None:
+    """Policy for pivot/lcomp deletions:
+    - If removed has ann and target exists:
+        - if target has no ann: move
+        - else merge into target (keep target origin_qubit, extend merged_from)
+    - If no target: keep nothing (or log if you want)
+    """
+    if target is None:
+        # optional: log removals somewhere
+        return
+
+    ann_r = ax.get_ann(removed, None)
+    if ann_r is None:
+        return
+
+    ann_t = ax.get_ann(target, None)
+
+    # If target is empty -> move annotation
+    if ann_t is None:
+        ax.move_annotation(removed, target, clear_src=True)
+        return
+
+    # Merge if both exist and both are SpiderAnn (or int)
+    def to_spiderann(x):
+        if isinstance(x, SpiderAnn):
+            return x
+        if isinstance(x, int):
+            return SpiderAnn(origin_qubit=x, merged_from=())
+        return None
+
+    sr = to_spiderann(ann_r)
+    st = to_spiderann(ann_t)
+
+    # if not convertible, fallback: keep target as-is
+    if sr is None or st is None:
+        ax._set_ann_id(removed, None)
+        return
+
+    merged = tuple(dict.fromkeys((st.origin_qubit,) + st.merged_from + (sr.origin_qubit,) + sr.merged_from))
+    ax.set_ann(target, SpiderAnn(origin_qubit=st.origin_qubit, merged_from=merged), ann_id=ax._ann_id(target))
+
+    # detach removed vertex annotation reference
+    ax._set_ann_id(removed, None)
 
 def example_spider_fuse_hook(ax: AnnotatedZX, keep: int, removed: int, rule: str, match: Any) -> None:
     """Example policy:
