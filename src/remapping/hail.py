@@ -95,3 +95,8 @@ def hail_mapping(circuit: Circuit):
         full_mapping[j] = i
     
     return Mapping(full_mapping)
+
+
+def verify_hail(circuit: Circuit):
+    mapping = hail_mapping(circuit)
+    return mapping._is_valid()

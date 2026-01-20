@@ -21,8 +21,8 @@ class Circuit:
         self.ops = OpList(nbqubits)
         self.nbqubits = nbqubits
         self.topo = topo
-        self.in_map = Mapping(nbqubits)    
-        self.out_map = Mapping(nbqubits)
+        self.in_map = Mapping(n=nbqubits)    
+        self.out_map = Mapping(n=nbqubits)
 
 
     def add_op(self, gate: Gate, *qubits):
