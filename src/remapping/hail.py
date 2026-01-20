@@ -89,9 +89,19 @@ def hail_mapping(circuit: Circuit):
     gm = GraphMatcher(topo_graph, fit_graph)
     assert( gm.subgraph_is_isomorphic() )
     mapping = next(gm.subgraph_isomorphisms_iter())
-    full_inv_mapping = [i if not i in mapping else mapping[i] for i in range(circuit.nbqubits)]
+
+    # Complète le mapping
+    unmapped_logical_qubits = list(set(range(circuit.nbqubits)) - set(mapping.values()))
+    unmapped_physical_qubits = list(set(range(circuit.nbqubits)) - set(mapping.keys()))
     full_mapping = [i for i in range(circuit.nbqubits)]
-    for i,j in mapping.items():
-        full_mapping[j] = i
+    for l,p in zip(unmapped_logical_qubits, unmapped_physical_qubits):
+        full_mapping[l] = p
+    for p,l in mapping.items():
+        full_mapping[l] = p
     
     return Mapping(full_mapping)
+
+
+def verify_hail(circuit: Circuit):
+    mapping = hail_mapping(circuit)
+    return mapping._is_valid()

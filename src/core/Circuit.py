@@ -1,5 +1,6 @@
 from src.core.gate import *
 from src.core.operation import *
+from src.utils.mapping import Mapping
 import networkx as nx
 import qiskit as qk
 import sys
@@ -9,10 +10,19 @@ class Circuit:
     Le circuit possède un nombre de qubits n numérotés de 0 à n-1
     La liste des opérations est une liste chaînée d'opérations de la forme (Gate, qubit1, (qubit2), (qubit3))
     """
+
+    ops:OpList              # Liste des opérations du circuit
+    nbqubits: int           # Nombre de qubits du circuit
+    topo : nx.Graph         # Topologie du circuit (graphe)
+    in_map : Mapping        # Permuation des qubits d'entrée (qubits logiques -> qubits physiques)
+    out_map : Mapping       # Permuation des qubits de sortie (qubits physiques -> qubits logiques)
+
     def __init__(self, nbqubits, topo : nx.Graph):
         self.ops = OpList(nbqubits)
         self.nbqubits = nbqubits
         self.topo = topo
+        self.in_map = Mapping(n=nbqubits)    
+        self.out_map = Mapping(n=nbqubits)
 
 
     def add_op(self, gate: Gate, *qubits):
