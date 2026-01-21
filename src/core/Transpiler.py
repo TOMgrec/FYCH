@@ -74,11 +74,13 @@ class Transpiler:
 
     def qubit_mapping(self, qubit_mapper: Callable[[Circuit], Mapping]):
         self.circuit.in_map = qubit_mapper(self.circuit)
+        return self
 
     def qubit_routing(self, qubit_router: Type[BaseQRouter]):
         router = qubit_router(self.circuit)
         router.calc_swaps()
         router.map_prog()
+        return self
 
     def fusion(self):
         identity = {H, X, Y, Z, CX, SWAP}
