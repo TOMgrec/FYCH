@@ -1,7 +1,9 @@
 import copy
+from remapping.swap import BaseQRouter
 from src.core.gate import *
-from typing import List
+from typing import Callable, List, Type
 from src.core.circuit import Circuit
+from src.utils.mapping import Mapping
 import networkx as nx
 
 class Transpiler:
@@ -70,6 +72,13 @@ class Transpiler:
         print("\nFin du déplacement des qubits à l'aide de SWAPs\n")
         return self
 
+    def qubit_mapping(self, qubit_mapper: Callable[[Circuit], Mapping]):
+        self.circuit.in_map = qubit_mapper(self.circuit)
+
+    def qubit_routing(self, qubit_router: Type[BaseQRouter]):
+        router = qubit_router(self.circuit)
+        router.calc_swaps()
+        router.map_prog()
 
     def fusion(self):
         identity = {H, X, Y, Z, CX, SWAP}
