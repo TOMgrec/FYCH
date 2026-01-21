@@ -2,6 +2,7 @@ from tests.circuit_list import CIRCUITS
 from tests.conversion import decompose_test, swap1_test, decompose_swap1_test, fusion_test
 from tests.qiskit_liaison import verify_qiskit_to_circuit_conversion
 from src.remapping.hail import verify_hail
+from src.core.parallel_circuit import valid_parallel_conv
 import sys
 import argparse
 
@@ -12,6 +13,7 @@ TESTS = [
     {"name": "Qiskit Link", "func": verify_qiskit_to_circuit_conversion, "code": "q"},
     {"name": "Fusion", "func": fusion_test, "code": "f"},
     {"name": "Hail", "func": verify_hail, "code": "h"},
+    {"name": "ParallelCricuit", "func": valid_parallel_conv, "code": "pc"}
 ]
 
 

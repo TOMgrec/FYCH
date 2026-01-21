@@ -27,29 +27,50 @@ class LinkedList(Generic[T]):
         self.tail = None
         self.length = 0
 
-    def append(self, value: T):
-        """Ajoute un nouvel élément à la fin de la liste."""
-        new_node = Node(value)
+    def append_node(self, node: Node[T]):
+        """Ajoute un nœud à la fin de la liste."""
         if not self.head:
-            self.head = new_node
-            self.tail = new_node
+            self.head = node
+            self.tail = node
         else:
-            self.tail.next = new_node
-            self.tail = new_node
+            self.tail.next = node
+            self.tail = node
         self.length += 1
 
+    def append(self, value: T):
+        """Ajoute un nouvel élément à la fin de la liste."""
+        self.append_node(Node(value))
+
+    def prepend_node(self, node: Node[T]):
+        """Ajoute un nœud au début de la liste."""
+        if not self.head:
+            self.head = node
+            self.tail = node
+        else:
+            node.next = self.head
+            self.head = node
+        self.length += 1
 
     def prepend(self, value: T):
         """Ajoute un nouvel élément au début de la liste."""
-        new_node = Node(value)
-        if not self.head:
-            self.head = new_node
-            self.tail = new_node
-        else:
-            new_node.next = self.head
-            self.head = new_node
-        self.length += 1
+        self.prepend_node(Node(value))
 
+    def front(self) -> T | None:
+        """Retourne la valeur du premier élément de la liste sans l'enlever."""
+        if not self.head:
+            return None
+        return self.head.value
+
+    def pop_front(self) -> T | None:
+        """Supprime le premier élément de la liste et retourne sa valeur."""
+        if not self.head:
+            return None
+        value = self.head.value
+        self.head = self.head.next
+        if self.head is None:
+            self.tail = None
+        self.length -= 1
+        return value
 
     def insert(self, node: Node[T], value: T):
         """Insère un élément après le nœud donné. Retourne le nœud inséré."""
@@ -96,6 +117,13 @@ class LinkedList(Generic[T]):
             elems.append(str(current.value))
             current = current.next
         return " ; ".join(elems)
+
+    def copy(self) -> 'LinkedList[T]':
+        import copy
+        new_list = LinkedList()
+        for elem in self:
+            new_list.append(copy.deepcopy(elem))
+        return new_list
 
     def __repr__(self):
         return self.display()
