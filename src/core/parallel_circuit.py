@@ -1,24 +1,27 @@
 from src.core.operation import OpList
-from src.core.circuit import Circuit, Op
+from src.core.circuit import Circuit, Op, Gate, SWAP
 from src.utils.linked_list import LinkedList, Node
 
 
 class ParallelOp:
-    def __init__(self, op: Op, node: Node['ParallelOp'] | None) -> None:
-        self.op = op
-        self.q2node = node
+    def __init__(self, gate: Gate) -> None:
+        self.gate: Gate = gate
+        self.q2node: Node['ParallelOp'] = None
+        self.first: bool = True
     
     @staticmethod
-    def node_from_op(op: Op) -> list[Node['ParallelOp']]:
-        if op.gate.NQUBITS == 1:
-            return [Node(ParallelOp(op, None))]
+    def node_from_gate(gate: Gate) -> list[Node['ParallelOp']]:
+        if gate.NQUBITS == 1:
+            return [Node(ParallelOp(gate))]
         else:
-            p1 = ParallelOp(op, None)
-            p2 = ParallelOp(op, None)
+            p1 = ParallelOp(gate)
+            p2 = ParallelOp(gate)
             n1 = Node(p1)
             n2 = Node(p2)
             p1.q2node = n2
             p2.q2node = n1
+            p1.first = True
+            p2.first = False
             return [n1, n2]
 
 
@@ -32,7 +35,7 @@ class ParallelCircuit:
         self.nbQubits = nbQubits
 
     def add_op(self, op: Op):
-        for node, qubit in zip(ParallelOp.node_from_op(op), op.qubits):
+        for node, qubit in zip(ParallelOp.node_from_gate(op.gate), op.qubits):
             self.qubitCircuits[qubit].append_node(node)
 
 
@@ -52,21 +55,36 @@ class ParallelCircuit:
             if not p_op:
                 w_qubit = (w_qubit + 1) % self.nbQubits
                 continue
-            if p_op.value.op.gate.NQUBITS == 1:
+            if p_op.value.gate.NQUBITS == 1:
                 copied[w_qubit] = p_op.next
-                circuit.append(p_op.value.op)
-            elif p_op.value.op.gate.NQUBITS == 2:
-                o_qubit = p_op.value.op.qubits[0] if p_op.value.op.qubits[1] == w_qubit else p_op.value.op.qubits[1]
-                if copied[o_qubit] == p_op.value.q2node:
+                circuit.append(Op(p_op.value.gate, w_qubit))
+            elif p_op.value.gate.NQUBITS == 2:
+                try:
+                    o_qubit = copied.index(p_op.value.q2node)
                     copied[o_qubit] = copied[o_qubit].next
                     copied[w_qubit] = p_op.next
-                    circuit.append(p_op.value.op)
-                else:
-                    w_qubit = o_qubit
+                    if p_op.value.first:
+                        circuit.append(Op(p_op.value.gate, w_qubit, o_qubit))
+                    else:
+                        circuit.append(Op(p_op.value.gate, o_qubit, w_qubit))
+                except ValueError:
+                    w_qubit = (w_qubit + 1) % self.nbQubits
             else:
                 assert False, "Pas de porte à trois qubits"
 
         return circuit
+    
+    def true_swap(self, pos1: Node['ParallelOp'], pos2: Node['ParallelOp']) -> None:
+        p_ops = ParallelOp.node_from_gate(SWAP())
+        n1 = pos1.next
+        pos1.next = p_ops[0]
+        p_ops[0].next = n1
+        n2 = pos2.next
+        pos2.next = p_ops[1]
+        p_ops[1].next = n2
+
+    def copy(self) -> 'ParallelCircuit':
+        return ParallelCircuit.from_oplist(self.to_oplist())
 
 
 def valid_parallel_conv(circuit: Circuit) -> bool:
