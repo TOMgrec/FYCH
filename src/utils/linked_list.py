@@ -3,6 +3,10 @@ from typing import Generic, TypeVar
 T = TypeVar('T')
 
 class Node(Generic[T]):
+
+    value: T
+    next: 'Node[T] | None'
+
     def __init__(self, value: T):
         self.value = value
         self.next = None
