@@ -7,7 +7,7 @@ class ParallelOp:
     def __init__(self, gate: Gate) -> None:
         self.gate: Gate = gate
         self.q2node: Node['ParallelOp'] = None
-        self.first: bool = True
+        self.first: bool = False
     
     @staticmethod
     def node_from_gate(gate: Gate) -> list[Node['ParallelOp']]:
