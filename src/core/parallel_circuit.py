@@ -28,11 +28,11 @@ class ParallelOp:
 class ParallelCircuit:
 
     qubitCircuits: list[LinkedList['ParallelOp']]
-    nbQubits: int
+    nbqubits: int
 
     def __init__(self, nbQubits:int) -> None:
         self.qubitCircuits = [LinkedList() for _ in range(nbQubits)]
-        self.nbQubits = nbQubits
+        self.nbqubits = nbQubits
 
     def add_op(self, op: Op):
         for node, qubit in zip(ParallelOp.node_from_gate(op.gate), op.qubits):
@@ -47,13 +47,13 @@ class ParallelCircuit:
         return p_circ
     
     def to_oplist(self) -> OpList:
-        circuit = OpList(self.nbQubits)
+        circuit = OpList(self.nbqubits)
         copied = [oplist.head for oplist in self.qubitCircuits]
         w_qubit = 0
         while any([c != None for c in copied]):
             p_op = copied[w_qubit]
             if not p_op:
-                w_qubit = (w_qubit + 1) % self.nbQubits
+                w_qubit = (w_qubit + 1) % self.nbqubits
                 continue
             if p_op.value.gate.NQUBITS == 1:
                 copied[w_qubit] = p_op.next
@@ -68,20 +68,21 @@ class ParallelCircuit:
                     else:
                         circuit.append(Op(p_op.value.gate, o_qubit, w_qubit))
                 except ValueError:
-                    w_qubit = (w_qubit + 1) % self.nbQubits
+                    w_qubit = (w_qubit + 1) % self.nbqubits
             else:
                 assert False, "Pas de porte à trois qubits"
 
         return circuit
     
-    def true_swap(self, pos1: Node['ParallelOp'], pos2: Node['ParallelOp']) -> None:
+    def true_swap(self, pos1: Node['ParallelOp'], pos2: Node['ParallelOp']) -> tuple[Node['ParallelOp'], Node['ParallelOp']]:
         p_ops = ParallelOp.node_from_gate(SWAP())
         n1 = pos1.next
-        pos1.next = p_ops[0]
-        p_ops[0].next = n1
         n2 = pos2.next
+        pos1.next = p_ops[0]
+        p_ops[0].next = n2
         pos2.next = p_ops[1]
-        p_ops[1].next = n2
+        p_ops[1].next = n1
+        return p_ops[0], p_ops[1]
 
     def copy(self) -> 'ParallelCircuit':
         return ParallelCircuit.from_oplist(self.to_oplist())
