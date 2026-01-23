@@ -33,3 +33,23 @@ class Mapping:
 
     def copy(self) -> 'Mapping':
         return Mapping(self._perm)
+    
+    def decomposition_transpositions(self) -> list[tuple[int,int]]:
+        """
+        Décompose une permutation en transpositions minimales.
+        perm: liste où perm[i] = image de i (0-indexé)
+        Retourne: liste de paires (i,j) pour les transpositions (i j)
+        """
+        n = len(self._perm)
+        perm = self._perm[:]  # Copie
+        transpositions = []
+        
+        for k in range(n):
+            if perm[k] != k:  # k mal placé
+                j = perm[k]  # Trouve où k devrait être
+                transpositions.append((k, j))
+                # Applique la transposition (k j)
+                perm[k], perm[j] = perm[j], perm[k]
+        
+        return transpositions
+
