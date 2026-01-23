@@ -64,6 +64,18 @@ class Q2Searcher(ABC):
                     pass
         return pos_gates
     
+    def forward_2q(self, qubit1: int, qubit2: int):
+        pos_gates = self.explore_for_2q()
+        assert (qubit1, qubit2) in pos_gates or (qubit2, qubit1) in pos_gates, "Avancée non légale"
+
+        # Avance la tête de lecture
+        self.head_iter[qubit1] = self.head_iter[qubit1].next
+        self.head_iter[qubit2] = self.head_iter[qubit2].next
+
+        # Met à jour les dictionnaires
+        self.update_forward(Op(self.head_iter[qubit1].value.gate, qubit1, qubit2))
+
+    
     def get_next(self) -> tuple[int,int] | None:
         # Cherche les prochaines portes a 2 qubits
         pos_gates = self.explore_for_2q()
@@ -74,11 +86,7 @@ class Q2Searcher(ABC):
         choosed_gate = self.choose_next(pos_gates)
 
         # Avance la tête de lecture
-        self.head_iter[choosed_gate[0]] = self.head_iter[choosed_gate[0]].next
-        self.head_iter[choosed_gate[1]] = self.head_iter[choosed_gate[1]].next
-
-        # Met à jour les dictionnaires
-        self.update_forward(Op(self.head_iter[choosed_gate[0]].value.gate, *choosed_gate))
+        self.forward_2q(*choosed_gate)
 
         return choosed_gate
     
@@ -154,10 +162,10 @@ class IterQMR(ABC):
         self.out_map = self.in_map.inv()
         while len(self.q2searcher.explore_for_2q()) != 0:
             c_q2searcher = self.q2searcher.copy()
-            swaps = self.calc_swaps(c_q2searcher)
+            swaps, pgate = self.calc_swaps(c_q2searcher)
             for swap in swaps:
                 self.insert_swap(*swap)
-            self.q2searcher.get_next()
+            self.q2searcher.forward_2q(*pgate)
 
     def get_circuit(self):
         res = Circuit(self.nbqubits, self.topo)
@@ -169,7 +177,15 @@ class IterQMR(ABC):
         return res
             
     @abstractmethod
-    def calc_swaps(self, q2searcher: Q2Searcher) -> list[tuple[int,int]]:
+    def calc_swaps(self, q2searcher: Q2Searcher) -> tuple[list[tuple[int,int]], tuple[int,int]]:
+        """Calcule les SWAP a intégrer à partir de l'état actuel du circuit.
+
+        Args:
+            q2searcher (Q2Searcher): état actuel
+
+        Returns:
+            (list_of_swaps, gate_place): couple des swaps à intégrer et la place finale de la porte sélectionnée.
+        """
         pass
 
 
@@ -177,7 +193,7 @@ class SimpleQMR(IterQMR):
     def __init__(self, circuit: Circuit, q2search: Type[Q2Searcher]):
         super().__init__(circuit, q2search)
     
-    def calc_swaps(self, q2searcher: Q2Searcher) -> list[tuple[int, int]]:
+    def calc_swaps(self, q2searcher: Q2Searcher) -> tuple[list[tuple[int,int]], tuple[int,int]]:
         qubits = q2searcher.get_next()
         assert qubits
         
@@ -186,4 +202,4 @@ class SimpleQMR(IterQMR):
         swaps = []
         for i in range(len(path) - 2):
             swaps.append((path[i], path[i+1]))
-        return swaps
+        return swaps, (path[-2],path[-1])
