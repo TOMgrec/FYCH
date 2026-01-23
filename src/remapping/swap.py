@@ -160,10 +160,10 @@ class IterQMR(ABC):
             self.q2searcher.get_next()
 
     def get_circuit(self):
-        res = Circuit(self.nbqubits, self.topo) 
-        Q2Searcher.reset_after_search(self.pcirc)
-        res.ops = ParallelCircuit.to_oplist(self.pcirc)
-        Q2Searcher.configure_for_search(self.pcirc)
+        res = Circuit(self.nbqubits, self.topo)
+        c_pcirc = self.pcirc.copy()
+        Q2Searcher.reset_after_search(c_pcirc)
+        res.ops = ParallelCircuit.to_oplist(c_pcirc)
         res.in_map = self.in_map.copy()
         res.out_map = self.out_map.copy()
         return res

@@ -4,10 +4,15 @@ from src.utils.linked_list import LinkedList, Node
 
 
 class ParallelOp:
+
+    _count = 0
+
     def __init__(self, gate: Gate) -> None:
         self.gate: Gate = gate
         self.q2node: Node['ParallelOp'] = None
         self.first: bool = False
+        self.id:int = ParallelOp._count
+        ParallelOp._count += 1
     
     @staticmethod
     def node_from_gate(gate: Gate) -> list[Node['ParallelOp']]:
@@ -22,10 +27,13 @@ class ParallelOp:
             p2.q2node = n1
             p1.first = True
             p2.first = False
+            ParallelOp._count -= 1
+            p1.id = ParallelOp._count - 1
+            p2.id = ParallelOp._count - 1
             return [n1, n2]
         
     def __repr__(self) -> str:
-        return f"[{self.gate} {'X' if self.first else ''}]"
+        return f"[{self.gate} {'X' if self.first else ''} ({self.id})]"
 
 
 class ParallelCircuit:

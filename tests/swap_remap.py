@@ -55,4 +55,7 @@ def test_iter_qmr(circuit: Circuit):
     print("\nCircuit final : ")
     print(t.get_circuit())
     print("Mapping :\n\tEntree :", t.get_circuit().in_map, "\n\tSortie :", t.get_circuit().out_map)
-    return circuit_equivalence(t.get_circuit(), circuit) and ensure_topology(circuit.topo, t.get_circuit())
+    if not ensure_topology(circuit.topo, t.get_circuit()):
+        print("\n\tCircuit non compatible avec la topologie")
+        return False
+    return circuit_equivalence(t.get_circuit(), circuit)

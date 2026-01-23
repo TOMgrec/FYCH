@@ -1,11 +1,11 @@
 class Mapping:
     def __init__(self, perm: list|None = None, n: int = 0):
         if perm is None:
-            self._perm = list(range(n))
-            self._inv  = list(range(n))
+            self.m_perm = list(range(n))
+            self.m_inv  = list(range(n))
         else:
-            self._perm = perm.copy()
-            self._inv  = self._compute_inverse(perm)
+            self.m_perm = perm.copy()
+            self.m_inv  = self._compute_inverse(perm)
             assert self._is_valid(), "Instanciation invalide"
 
     def _compute_inverse(self, perm):
@@ -15,29 +15,29 @@ class Mapping:
         return inv
     
     def _is_valid(self):
-        return set(self._perm) == set(range(len(self._perm))) and len(self._perm) == len(set(self._perm))
+        return set(self.m_perm) == set(range(len(self.m_perm))) and len(self.m_perm) == len(set(self.m_perm))
 
 
     def __str__(self):
         # Au format i->perm(i)
-        return "{ " + " | ".join(f"{i}->{self._perm[i]}" for i in range(len(self._perm))) + " }"
+        return "{ " + " | ".join(f"{i}->{self.m_perm[i]}" for i in range(len(self.m_perm))) + " }"
 
     def add_swap(self, a, b):
-        self._perm[a], self._perm[b] = self._perm[b], self._perm[a]
-        self._inv[self._perm[a]], self._inv[self._perm[b]] = self._inv[self._perm[b]], self._inv[self._perm[a]]
+        self.m_perm[a], self.m_perm[b] = self.m_perm[b], self.m_perm[a]
+        self.m_inv[self.m_perm[a]], self.m_inv[self.m_perm[b]] = self.m_inv[self.m_perm[b]], self.m_inv[self.m_perm[a]]
 
     def transform(self, a, direct=True):
-        return self._perm[a] if direct else self._inv[a]
+        return self.m_perm[a] if direct else self.m_inv[a]
     
     def inv(self) -> 'Mapping':
-        return Mapping(self._inv)
+        return Mapping(self.m_inv)
 
     def copy(self) -> 'Mapping':
-        return Mapping(self._perm)
+        return Mapping(self.m_perm)
     
     def cycles(self):
         """Find disjoint cycles from permutation list."""
-        n = len(self._perm)
+        n = len(self.m_perm)
         visited = [False] * n
         cycles_list = []
         for i in range(n):
@@ -47,7 +47,7 @@ class Mapping:
                 while not visited[j]:
                     visited[j] = True
                     cycle.append(j)
-                    j = self._perm[j]
+                    j = self.m_perm[j]
                 if len(cycle) > 1:  # Ignore fixed points
                     cycles_list.append(cycle)
         return cycles_list
