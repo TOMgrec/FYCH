@@ -23,6 +23,9 @@ class ParallelOp:
             p1.first = True
             p2.first = False
             return [n1, n2]
+        
+    def __repr__(self) -> str:
+        return f"[{self.gate} {'X' if self.first else ''}]"
 
 
 class ParallelCircuit:

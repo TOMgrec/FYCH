@@ -1,7 +1,58 @@
-from core.circuit import Circuit
+from src.core.circuit import Circuit
+from src.core.parallel_circuit import ParallelCircuit
 from src.remapping.hail import hail_mapping
+from src.remapping.swap import Q2Searcher, TimeQ2Searcher, IterQMR, SimpleQMR
+from src.core.transpiler import Transpiler
+from qiskit import QuantumCircuit
+from qiskit.quantum_info import Operator
+from tests.conversion import ensure_topology
 
 def test_hail(circuit: Circuit):
     mapping = hail_mapping(circuit)
     print(mapping)
     return mapping._is_valid()
+
+def test_q2searcher(circuit: Circuit):
+    t = Transpiler(circuit)
+    t.decompose()
+    circuit = t.get_circuit()
+    pcirc = ParallelCircuit.from_oplist(circuit.ops)
+    Q2Searcher.configure_for_search(pcirc)
+    searcher = TimeQ2Searcher(pcirc)
+    
+    try:
+        while searcher.get_next():
+            pass
+        return True
+    except Exception as e:
+        print(e)
+        return False
+
+def added_swap_qiskit(circuit: Circuit) -> QuantumCircuit:
+    qc_prefix = QuantumCircuit(circuit.nbqubits)
+    for transpo in circuit.in_map.decomposition_transpositions():
+        qc_prefix.swap(transpo[0], transpo[1])
+    qc_suffix = circuit.to_qiskit()
+    for transpo in circuit.out_map.decomposition_transpositions():
+        qc_suffix.swap(transpo[0], transpo[1])
+    return qc_prefix.compose(qc_suffix)
+
+def circuit_equivalence(c1: Circuit, c2: Circuit):
+    cq1 = added_swap_qiskit(c1)
+    cq2 = added_swap_qiskit(c2)
+    op1 = Operator(cq1)
+    op2 = Operator(cq2)
+    print(cq1)
+    print(cq2)
+    return op1.equiv(op2)
+
+def test_iter_qmr(circuit: Circuit):
+    t = Transpiler(circuit)
+    t.decompose()
+    print("\n\n\nCircuit initial : ")
+    print(t.get_circuit())
+    t.qubit_mapping_routing(hail_mapping, SimpleQMR)
+    print("\nCircuit final : ")
+    print(t.get_circuit())
+    print("Mapping :\n\tEntree :", t.get_circuit().in_map, "\n\tSortie :", t.get_circuit().out_map)
+    return circuit_equivalence(t.get_circuit(), circuit) and ensure_topology(circuit.topo, t.get_circuit())

@@ -19,7 +19,8 @@ class Mapping:
 
 
     def __str__(self):
-        return f"Mapping(perm={self._perm}, inv={self._inv})"
+        # Au format i->perm(i)
+        return "{ " + " | ".join(f"{i}->{self._perm[i]}" for i in range(len(self._perm))) + " }"
 
     def add_swap(self, a, b):
         self._perm[a], self._perm[b] = self._perm[b], self._perm[a]
@@ -34,22 +35,29 @@ class Mapping:
     def copy(self) -> 'Mapping':
         return Mapping(self._perm)
     
-    def decomposition_transpositions(self) -> list[tuple[int,int]]:
-        """
-        Décompose une permutation en transpositions minimales.
-        perm: liste où perm[i] = image de i (0-indexé)
-        Retourne: liste de paires (i,j) pour les transpositions (i j)
-        """
+    def cycles(self):
+        """Find disjoint cycles from permutation list."""
         n = len(self._perm)
-        perm = self._perm[:]  # Copie
+        visited = [False] * n
+        cycles_list = []
+        for i in range(n):
+            if not visited[i]:
+                cycle = []
+                j = i
+                while not visited[j]:
+                    visited[j] = True
+                    cycle.append(j)
+                    j = self._perm[j]
+                if len(cycle) > 1:  # Ignore fixed points
+                    cycles_list.append(cycle)
+        return cycles_list
+
+    def decomposition_transpositions(self):
+        """Decompose cycles into transpositions."""
+        cycles = self.cycles()
         transpositions = []
-        
-        for k in range(n):
-            if perm[k] != k:  # k mal placé
-                j = perm[k]  # Trouve où k devrait être
-                transpositions.append((k, j))
-                # Applique la transposition (k j)
-                perm[k], perm[j] = perm[j], perm[k]
-        
+        for cycle in cycles:
+            for i in range(1, len(cycle)):
+                transpositions.append((cycle[0], cycle[i]))
         return transpositions
 

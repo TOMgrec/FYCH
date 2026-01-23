@@ -29,7 +29,7 @@ class Q2Searcher(ABC):
         self.nbqubits = pcirc.nbqubits
         self.ref_pcirc = pcirc
         self.head_iter = [oplist.head for oplist in pcirc.qubitCircuits]
-        pass
+        self.qubitDatas = [{} for _ in range(self.nbqubits)]
 
     def copy(self) -> Self:
         other = type(self)(self.ref_pcirc)
@@ -53,13 +53,15 @@ class Q2Searcher(ABC):
                 self.update_forward(Op(self.head_iter[w_qubit].next.value.gate, w_qubit))
                 self.head_iter[w_qubit] = self.head_iter[w_qubit].next
 
-        pos_gates = []
+        pos_gates: list[tuple[int,int]] = []
         next_head_iter = [node.next for node in self.head_iter]
-        for q1, q1node in enumerate(self.head_iter):
-            if q1node.next and q1node.next.value.first:
-                q2 = next_head_iter.index(q1node.next.value.q2node)
-                if q2 != -1:
-                    pos_gates.append(q1node)
+        for q1, q1node in enumerate(next_head_iter):
+            if q1node and q1node.value.first:
+                try:
+                    q2 = next_head_iter.index(q1node.value.q2node)
+                    pos_gates.append((q1,q2))
+                except ValueError:
+                    pass
         return pos_gates
     
     def get_next(self) -> tuple[int,int] | None:
@@ -130,9 +132,8 @@ class IterQMR(ABC):
         self.pcirc = ParallelCircuit.from_oplist(circuit.get_ops())
         Q2Searcher.configure_for_search(self.pcirc)
         self.q2searcher = q2search(self.pcirc)
-        self.in_map = Mapping(n=self.nbqubits)
-        self.head_iter = [oplist.head for oplist in self.pcirc.qubitCircuits]
-        self.qubitDatas = [{} for _ in range(self.nbqubits)]
+        self.in_map = circuit.in_map.copy()
+        self.out_map = circuit.out_map.copy()
         self.topo = circuit.topo
 
     def insert_swap(self, qubit1:int, qubit2:int):
@@ -141,26 +142,48 @@ class IterQMR(ABC):
     
     def init_mapping(self, qubit_mapper: Callable[[Circuit], Mapping]):
         self.in_map = qubit_mapper(self.ref_circuit)
-        self.pcirc.qubitCircuits = [self.pcirc.qubitCircuits[self.in_map.transform(i)] for i in range(self.nbqubits)]
+        self.out_map = self.in_map.inv()
+        self.pcirc.qubitCircuits = [self.pcirc.qubitCircuits[self.in_map.inv().transform(i)] for i in range(self.nbqubits)]
+        # Remapper le q2searcher
+        self.q2searcher.head_iter = [self.q2searcher.head_iter[self.in_map.inv().transform(i)] for i in range(self.nbqubits)]
 
     def rout(self):
-        self.out_map = self.in_map.copy()
-        while len(self.q2searcher.explore_for_2q()) == 0:
+        # Note technique : on inverse des maintenant parce que pour retablir un SWAP
+        # il faut composer par une transposition mais DEVANT (ie oppose de add_swap)
+        # donc en inversant en mettant a la fin on fait les deux d'un coup
+        self.out_map = self.in_map.inv()
+        while len(self.q2searcher.explore_for_2q()) != 0:
             c_q2searcher = self.q2searcher.copy()
             swaps = self.calc_swaps(c_q2searcher)
-            if len(swaps) == 0:
-                break
             for swap in swaps:
                 self.insert_swap(*swap)
             self.q2searcher.get_next()
 
     def get_circuit(self):
         res = Circuit(self.nbqubits, self.topo) 
+        Q2Searcher.reset_after_search(self.pcirc)
         res.ops = ParallelCircuit.to_oplist(self.pcirc)
+        Q2Searcher.configure_for_search(self.pcirc)
         res.in_map = self.in_map.copy()
-        res.out_map = self.out_map.inv()
+        res.out_map = self.out_map.copy()
         return res
             
     @abstractmethod
     def calc_swaps(self, q2searcher: Q2Searcher) -> list[tuple[int,int]]:
         pass
+
+
+class SimpleQMR(IterQMR):
+    def __init__(self, circuit: Circuit, q2search: Type[Q2Searcher]):
+        super().__init__(circuit, q2search)
+    
+    def calc_swaps(self, q2searcher: Q2Searcher) -> list[tuple[int, int]]:
+        qubits = q2searcher.get_next()
+        assert qubits
+        
+        a, b = qubits
+        path = nx.shortest_path(self.topo, source=a, target=b)
+        swaps = []
+        for i in range(len(path) - 2):
+            swaps.append((path[i], path[i+1]))
+        return swaps

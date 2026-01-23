@@ -6,6 +6,8 @@ from src.core.parallel_circuit import valid_parallel_conv
 import sys
 import argparse
 
+from tests.swap_remap import test_iter_qmr, test_q2searcher
+
 TESTS = [
     {"name": "Décomposition", "func": decompose_test, "code": "d"},
     {"name": "Swap1", "func": swap1_test, "code": "s1"},
@@ -13,7 +15,9 @@ TESTS = [
     {"name": "Qiskit Link", "func": verify_qiskit_to_circuit_conversion, "code": "q"},
     {"name": "Fusion", "func": fusion_test, "code": "f"},
     {"name": "Hail", "func": verify_hail, "code": "h"},
-    {"name": "ParallelCricuit", "func": valid_parallel_conv, "code": "pc"}
+    {"name": "ParallelCricuit", "func": valid_parallel_conv, "code": "pc"},
+    {"name": "Q2Searcher", "func": test_q2searcher, "code": "q2s"},
+    {"name": "IterQMR", "func": test_iter_qmr, "code": "iqmr"},
 ]
 
 
