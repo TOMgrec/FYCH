@@ -71,11 +71,11 @@ def reordonnancement_naif1_test(circuit: Circuit) -> bool:
     Le réordonnancement change les indices des qubits mais doit préserver
     l'équivalence de l'opérateur quantique global (à une permutation près).
     """
-    cq1 = circuit.toQiskit()
+    cq1 = circuit.to_qiskit()
     t = Transpiler(circuit)
     t.reordonnancement_naif1()
     c2 = t.get_circuit()
-    cq2 = c2.toQiskit()
+    cq2 = c2.to_qiskit()
 
     # Le réordonnancement permute les qubits, donc on vérifie que les deux
     # circuits sont équivalents à une permutation près en comparant
