@@ -1,5 +1,5 @@
 from tests.circuit_list import CIRCUITS
-from tests.conversion import decompose_test, swap1_test, decompose_swap1_test, fusion_test
+from tests.conversion import decompose_test, swap1_test, decompose_swap1_test, fusion_test, reordonnancement_naif1_test
 from tests.qiskit_liaison import verify_qiskit_to_circuit_conversion
 from src.remapping.hail import verify_hail
 from src.core.parallel_circuit import valid_parallel_conv
@@ -18,6 +18,7 @@ TESTS = [
     {"name": "ParallelCricuit", "func": valid_parallel_conv, "code": "pc"},
     {"name": "Q2Searcher", "func": test_q2searcher, "code": "q2s"},
     {"name": "IterQMR", "func": test_iter_qmr, "code": "iqmr"},
+    {"name": "Réordonnancement Naïf 1", "func": reordonnancement_naif1_test, "code": "r1"}
 ]
 
 

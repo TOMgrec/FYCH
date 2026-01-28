@@ -14,10 +14,10 @@ class Transpiler:
 
     def set_base(self, base: List[str]):
         self.base = base
-    
+
     def get_base(self):
         return self.base
-    
+
     def set_topology(self, topo: nx.Graph):
         self.circuit.topo = topo
 
@@ -38,7 +38,7 @@ class Transpiler:
             current = prev.next
 
         print(f"Décomposition dans la base {[g for g in self.base]}")
-        return self  
+        return self
 
 
     def swap1(self):
@@ -55,7 +55,7 @@ class Transpiler:
             if gate.nbqubits() == 2:
                 qubits = op.get_qubits()
                 if (qubits[0], qubits[1]) not in self.circuit.topo.edges():
-                    
+
                     op_list = op.swap1_oplist(op, qubits, self.circuit.topo)
                     print(f"Déplacement pour l'opération {op}, remplacement par :\n {op_list}")
 
@@ -63,9 +63,9 @@ class Transpiler:
                     self.circuit.ops.delete_next(prev)
                     current_op = prev.next
                     continue  # on passe à l'élément suivant après insertion
-                    
 
-            # Mettre à jour prev même si aucune insertion n’a eu lieu
+
+            # Mettre à jour prev même si aucune insertion n'a eu lieu
             prev = current_op
             current_op = current_op.next
 
@@ -111,6 +111,60 @@ class Transpiler:
                 current = current.next
 
         print(f"Fusion de portes redondantes")
+        return self
+
+
+    def reordonnancement_naif1(self):
+        """
+        Réordonne les qubits du circuit selon une heuristique naïve :
+        - Les qubits logiques passant par le plus de portes à 2 qubits
+          sont mappés aux qubits physiques ayant le plus d'arêtes dans la topologie.
+
+        Principe :
+        1. Compter le nombre de portes 2-qubits pour chaque qubit logique
+        2. Calculer le degré de chaque qubit physique dans la topologie
+        3. Trier les deux listes par ordre croissant
+        4. Mapper : qubit logique avec le plus de portes → qubit physique avec le plus d'arêtes
+        """
+        n = self.circuit.nbqubits
+
+        # 1. Compter les portes 2-qubits par qubit logique
+        count_2q_gates = [0] * n
+        for op in self.circuit.ops:
+            if op.get_gate().nbqubits() == 2:
+                for q in op.get_qubits():
+                    count_2q_gates[q] += 1
+
+        # 2. Calculer le degré de chaque qubit physique dans la topologie
+        degrees = [self.circuit.topo.degree(i) for i in range(n)]
+
+        # 3. Trier les qubits logiques par nombre croissant de portes 2-qubits
+        logical_sorted = sorted(range(n), key=lambda q: count_2q_gates[q])
+
+        # 4. Trier les qubits physiques par degré croissant
+        physical_sorted = sorted(range(n), key=lambda q: degrees[q])
+
+        # 5. Construire le mapping : logical_sorted[i] → physical_sorted[i]
+        # Le qubit logique avec le moins de portes 2-qubits → qubit physique avec le moins d'arêtes
+        # Le qubit logique avec le plus de portes 2-qubits → qubit physique avec le plus d'arêtes
+        mapping = [0] * n
+        for i in range(n):
+            mapping[logical_sorted[i]] = physical_sorted[i]
+
+        # 6. Appliquer le mapping à toutes les opérations du circuit
+        current = self.circuit.ops.head
+        while current:
+            op = current.value
+            old_qubits = op.get_qubits()
+            new_qubits = [mapping[q] for q in old_qubits]
+            op.qubits = new_qubits
+            current = current.next
+
+        print(f"Réordonnancement naïf appliqué:")
+        print(f"  Portes 2-qubits par qubit logique: {count_2q_gates}")
+        print(f"  Degrés des qubits physiques: {degrees}")
+        print(f"  Mapping appliqué: {mapping}")
+
         return self
 
 
