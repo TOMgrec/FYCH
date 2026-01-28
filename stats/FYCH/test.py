@@ -1,4 +1,5 @@
 from curses.ascii import SI
+from datetime import date
 from typing import Callable
 from src.remapping.swap import SimpleQMR
 from src.core.circuit import Circuit
@@ -51,10 +52,14 @@ def generate_circuit(nbqubits: int, ngates: int, gates = [H, Z, SX, CX], topo_ge
 
 rd.seed(42)
 
-N = 3
+### PARAMETRES ###
+
+N = 100
+
+NAME = "ex"
 
 nq = 4
-ng = 3
+ng = 10
 
 CIRCUITS = [
     {
@@ -65,10 +70,14 @@ CIRCUITS = [
     for i in range(N)
 ]
 
+##################
+
+
 N = len(CIRCUITS)
 
+
 # Crée un fichier de log
-with open(f"stats/FYCH/ex.log", "w") as log_file:
+with open(f"stats/FYCH/{NAME}_q{nq}_g{ng}_N{N}({date.today().strftime('%Y-%m-%d_%H-%M')}).log", "w") as log_file:
 
     before = {}
     after = {}
@@ -80,8 +89,12 @@ with open(f"stats/FYCH/ex.log", "w") as log_file:
 
         print(f"### {i}. Transpilation de {circuit["name"]} : ###\n")
 
+
+        ### Transpilation ###
         transpile = Transpiler(c_circuit)
-        transpile.swap1().fusion()
+        transpile.qubit_mapping_routing(hail_mapping, SimpleQMR)
+        #####################
+
 
         before[c_code] = {}
         after[c_code] = {}
