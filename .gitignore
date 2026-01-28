@@ -8,3 +8,6 @@
 env/
 resource/circuits/data_folder
 brouillon.py
+CLAUDE.md
+AI.md
+*.log
