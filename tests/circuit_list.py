@@ -77,7 +77,7 @@ CIRCUITS.append({"name": "Test Circuit 4", "circuit": circuit4, "code": "4"})
 n = 8
 topo_graph5 = nx.Graph()
 topo_graph5.add_edges_from([(i, (i+1)%n) for i in range(n)])   # topologie circulaire
-topo_graph5.add_edges_from([(i, (i+3)%n) for i in range(0, n, 3)])   # avec raccourcis
+# topo_graph5.add_edges_from([(i, (i+3)%n) for i in range(0, n, 3)])   # avec raccourcis
 
 circuit5 = Circuit(n, topo_graph5)
 
@@ -87,5 +87,17 @@ for _ in range(20):
 
 CIRCUITS.append({"name": "Test Circuit CX", "circuit": circuit5, "code": "cx"})
 
+n=4
+
+topo_graph_qmr = nx.Graph()
+topo_graph_qmr.add_edges_from([(i, (i+1)%n) for i in range(n-1)])   # topologie linéaire
+circuit_qmr = Circuit(n, topo_graph_qmr)
+circuit_qmr.add_op(CX, 0, 1)
+circuit_qmr.add_op(CX, 1, 2)
+circuit_qmr.add_op(CX, 2, 3)
+circuit_qmr.add_op(CX, 0, 3)
+
+
+CIRCUITS.append({"name": "Test Circuit QMR", "circuit": circuit_qmr, "code": "qmr"})
 
 # ... d'autres circuits de tests peuvent être ajoutés ici
