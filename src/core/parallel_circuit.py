@@ -6,7 +6,7 @@ from typing import Iterable, Self, Type, Callable
 
 
 class ParallelOp:
-    """Class to represent a parallel operation on qubits. Used for `ParallelCircuit`."""
+    """Classe pour représenter une opération parallèle sur des qubits. Utilisée pour `ParallelCircuit`."""
 
     _count = 0
 
@@ -36,7 +36,7 @@ class ParallelOp:
 
 class DummyGate(Gate):
     """
-    Class pour un dummy gate
+    Classe pour un dummy gate
     """
 
 
@@ -63,6 +63,8 @@ class DummyGate(Gate):
         raise NotImplementedError("Dummy class")
     
 
+
+
 class ParallelCircuit:
     """Classe proposant une représentation d'un circuit en séparant les données 
     de chaque qubit sur sa propre liste.
@@ -86,18 +88,36 @@ class ParallelCircuit:
             self.qubitCircuits[qubit].prepend(*ParallelOp.from_gate(DummyGate()))
 
     def add_op(self, op: Op):
+        """Ajoute une porte à un qubit spécifique dans le circuit.
+        Args:
+            op (Op): La porte à ajouter au qubit.
+        """
         for node, qubit in zip(ParallelOp.from_gate(op.gate), op.qubits):
             self.qubitCircuits[qubit].append(node)
 
 
     @staticmethod
     def from_oplist(oplist: OpList) -> 'ParallelCircuit':
+        """Convertit un `OpList` en un `ParallelCircuit`.
+
+        Args:
+            oplist (OpList): Les portes linéarisées.
+
+        Returns:
+            ParallelCircuit: Le circuit parallelisé.
+        """
         p_circ = ParallelCircuit(oplist.nbqubits)
         for op in oplist:
             p_circ.add_op(op)
         return p_circ
     
     def to_oplist(self) -> OpList:
+        """Convertit le `ParallelCircuit` en l'`OpList` équivalente.
+
+        Returns:
+            oplist (OpList): Les portes linéarisées.
+        """
+
         class Converter(LayerOrderer):
             oplist: OpList = None
 
@@ -118,6 +138,16 @@ class ParallelCircuit:
         return conv.oplist
     
     def true_swap(self, pos1: Node['ParallelOp'], pos2: Node['ParallelOp']) -> tuple[Node['ParallelOp'], Node['ParallelOp']]:
+        """Crée une nouvelle opération `SWAP` qui se place après les 2 noeuds.
+        Les instrcutions qui suivent sont également swapper pour garder une éxécution équivalente.
+        
+        Args:
+            pos1 (Node['ParallelOp']): Le premier noeud.
+            pos2 (Node['ParallelOp']): Le deuxième noeud.
+
+        Returns:
+            new_pos (tuple[Node['ParallelOp'], Node['ParallelOp']]): Les deux nouveaux noeuds.
+        """
         p_ops = ParallelOp.from_gate(SWAP())
         new_node1, new_node2 = Node(p_ops[0]), Node(p_ops[1])
         save_node1, save_node2 = pos1.next, pos2.next
@@ -128,6 +158,61 @@ class ParallelCircuit:
 
     def copy(self) -> 'ParallelCircuit':
         return ParallelCircuit.from_oplist(self.to_oplist())
+    
+    @staticmethod
+    def replace_between(replacer: 'ParallelCircuit', start: 'IterParallel', end: 'IterParallel' = None) -> None:
+        """Remplace les opérations entre deux itérateurs par celle d'un autre circuit.
+        Attention aucune vérifiaction quand à la validité de l'opération n'est faite.
+        
+        Args:
+            replacer (ParallelCircuit): Circuit de remplacement
+            start (IterParallel): Itérateur de départ
+            end (IterParallel): Itérateur d'arrivée
+        """
+        if end is None:
+            end = start
+        for qline, ns, ne in zip(replacer.qubitCircuits, start.head_iter, end.head_iter):
+            if qline.head == qline.tail:
+                continue # On ne fait rien si la ligne du qubit est vide
+            ns.next = qline.head.next # On ignore le dummy
+            qline.tail.next = ne.next
+
+    @staticmethod
+    def extract_sub_circuit(start: 'IterParallel', extract_qubits: list[int]) -> tuple['ParallelCircuit', tuple['IterParallel', 'IterParallel']]:
+        """Extrait un sous-circuit depuis `start` sur les qubits de `extract_qubits`.
+
+        Args:
+            start (IterParallel): Itérateur de départ
+            extract_qubits (list[int]): Les qubits d'extraction.
+
+        Returns:
+            sub_circuit (ParallelCircuit): Le sous-circuit extrait.
+            start_iter (IterParallel): L'itérateur de départ de l'extraction (`== start`).
+            end_iter (IterParallel): L'itérateur de fin de l'extraction.
+        """
+
+        class Extractor(LayerOrderer):
+            pcirc: ParallelCircuit = None
+
+            def link(self, iter_parallel: IterParallel) -> None:
+                super().link(iter_parallel)
+                self.pcirc = ParallelCircuit(iter_parallel.nbqubits)
+
+            def choose_next(self, possible_gates: list[Op]) -> Op:
+                return possible_gates[0]
+            
+            def update_forward(self, op: Op):
+                self.pcirc.add_op(op)
+        
+        extr = Extractor()
+        iterator = start.copy()
+        iterator.set_layer_orderer(extr)
+        while iterator.get_next(extract_qubits):
+            pass
+        return extr.pcirc, (start, iterator)
+
+
+
 
 
 class LayerOrderer(ABC):
@@ -170,6 +255,9 @@ class LayerOrderer(ABC):
         pass
 
 
+
+
+
 class IterParallel:
     """Iterateur sur la classe `ParallelCircuit`.
 
@@ -190,6 +278,13 @@ class IterParallel:
 
 
     def __init__(self, pcirc: ParallelCircuit, layer_orderer: LayerOrderer | Type[LayerOrderer], only2q: bool = True) -> None:
+        """Initialise un IterParallel.
+
+        Args:
+            pcirc (ParallelCircuit): Le circuit parallèle sur lequel on itère.
+            layer_orderer (LayerOrderer): Le layer_orderer à utiliser pour ordonner les opérations.
+            only2q (bool): Si True (valeur par défaut), on ne prend que les opérations de 2 qubits.
+        """
         self.nbqubits = pcirc.nbqubits
         self.ref_pcirc = pcirc
         self.head_iter = [oplist.head for oplist in pcirc.qubitCircuits]
@@ -201,6 +296,11 @@ class IterParallel:
         self.only2q = only2q
 
     def set_layer_orderer(self, layer_orderer: LayerOrderer | Type[LayerOrderer]) -> None:
+        """Change le layer_orderer utilisé par l'itérateur.
+        
+        Args:
+            layer_orderer (LayerOrderer | Type[LayerOrderer]): Le nouveau layer_orderer.
+        """
         if isinstance(layer_orderer, type):
             layer_orderer = layer_orderer()
         self.layer_orderer = layer_orderer
@@ -215,25 +315,29 @@ class IterParallel:
         return other
 
     def get_layer(self) -> list[Op]:
-        """Renvoie la liste des opérations réalisables au niveau de l'itérateur."""
+        """Renvoie la liste des opérations réalisables au niveau de l'itérateur.
+        
+        Returns:
+            list[Op]: La liste des opérations réalisables au niveau de l'itérateur.
+        """
         if self.only2q:
             return self.explore_for_2q()
         return self._calc_layer()
 
-    def explore_for_2q(self, to_explore: Iterable[int]|None = None) -> list[Op]:
+    def explore_for_2q(self, selected_qubits: Iterable[int] | None = None) -> list[Op]:
         """Explore le circuit parallélisé jusqu'à ce qu'il n'y est plus que des portes à 2 qubits devant.
 
         Returns:
             list[Op]: Les portes à deux qubits pouvant être éxécutés.
         """
-        if not to_explore:
-            to_explore = range(self.nbqubits)
-        to_explore = set(to_explore)
+        if not selected_qubits:
+            selected_qubits = range(self.nbqubits)
+        selected_qubits = set(selected_qubits)
 
         w_qubit = 0
         while w_qubit<self.nbqubits:
             # Qubit ignoré OU Fin des opérations sur le qubit OU Porte à 2 qubits
-            if not w_qubit in to_explore or not self.head_iter[w_qubit].next or self._get_pop(w_qubit).gate.NQUBITS == 2: 
+            if not w_qubit in selected_qubits or not self.head_iter[w_qubit].next or self._get_pop(w_qubit).gate.NQUBITS == 2: 
                 w_qubit += 1
             # Traite la porte à un qubit
             else:
@@ -268,9 +372,12 @@ class IterParallel:
         self.layer_orderer.update_forward(op)
 
     
-    def get_next(self) -> Op | None:
+    def get_next(self, selected_qubits: Iterable[int] | None = None) -> Op | None:
         """Donne la prochaîne opération de l'itérateur.
 
+        Args:
+            selected_qubits(Iterable[int] | None): Les qubits sélectionnés. Si non spécifié, tous sont considérées.
+        
         Returns:
             next_op(Op | None): La prochaîne opération. Vaut None si il n'y en a plus.
         """
@@ -278,6 +385,10 @@ class IterParallel:
             pos_gates = self.explore_for_2q()
         else:
             pos_gates = self.get_layer()
+        
+        if selected_qubits:
+            selected_qubits = set(selected_qubits)
+            pos_gates = [gate for gate in pos_gates if selected_qubits.issuperset(gate.qubits)]
         
         if len(pos_gates) == 0: # Fin du circuit
             return None
@@ -290,18 +401,19 @@ class IterParallel:
 
         return choosed_op
     
-    def get_next_k(self, k:int) -> list[Op]:
+    def get_next_k(self, k: int, selected_qubits: Iterable[int] | None = None) -> list[Op]:
         """Donne les prochaines opérations de l'itérateur.
 
         Args:
             k (int): Le nombre de prochaines opérations à obtenir.
+            selected_qubits (Iterable[int]): Les qubits sélectionnés.
 
         Returns:
             liste(list[Op]): Les prochaines opérations.
         """
         res = []
         for i in range(k):
-            res.append(self.get_next())
+            res.append(self.get_next(selected_qubits))
         return res
     
     def _get_pop(self, q: int) -> ParallelOp:
