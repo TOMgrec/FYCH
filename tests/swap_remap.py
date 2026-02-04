@@ -1,7 +1,7 @@
 from src.core.circuit import Circuit
-from src.core.parallel_circuit import ParallelCircuit
+from src.core.parallel_circuit import ParallelCircuit, IterParallel
 from src.remapping.hail import hail_mapping
-from src.remapping.swap import Q2Searcher, TimeQ2Searcher, IterQMR, SimpleQMR
+from src.remapping.swap import TimeOrderer, IterQMR, SimpleQMR
 from src.core.transpiler import Transpiler
 from qiskit import QuantumCircuit
 from qiskit.quantum_info import Operator
@@ -12,16 +12,14 @@ def test_hail(circuit: Circuit):
     print(mapping)
     return mapping._is_valid()
 
-def test_q2searcher(circuit: Circuit):
+def test_iter_parallel(circuit: Circuit):
     t = Transpiler(circuit)
     t.decompose()
     circuit = t.get_circuit()
     pcirc = ParallelCircuit.from_oplist(circuit.ops)
-    Q2Searcher.configure_for_search(pcirc)
-    searcher = TimeQ2Searcher(pcirc)
-    
+    iterator = IterParallel(pcirc, TimeOrderer, only2q=False)
     try:
-        while searcher.get_next():
+        while iterator.get_next():
             pass
         return True
     except Exception as e:
@@ -51,7 +49,7 @@ def test_iter_qmr(circuit: Circuit):
     t.decompose()
     print("\n\n\nCircuit initial : ")
     print(t.get_circuit())
-    t.qubit_mapping_routing(hail_mapping, SimpleQMR)
+    t.qubit_mapping_routing(hail_mapping, SimpleQMR, TimeOrderer)
     print("\nCircuit final : ")
     print(t.get_circuit())
     print("Mapping :\n\tEntree :", t.get_circuit().in_map, "\n\tSortie :", t.get_circuit().out_map)

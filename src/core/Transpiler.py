@@ -1,5 +1,6 @@
 import copy
-from src.remapping.swap import IterQMR, TimeQ2Searcher
+from src.remapping.swap import IterQMR, TimeOrderer
+from src.core.parallel_circuit import ParallelCircuit, IterParallel, LayerOrderer
 from src.core.gate import *
 from typing import Callable, List, Type
 from src.core.circuit import Circuit
@@ -72,8 +73,8 @@ class Transpiler:
         print("\nFin du déplacement des qubits à l'aide de SWAPs\n")
         return self
 
-    def qubit_mapping_routing(self, qubit_mapper: Callable[[Circuit], Mapping], qubit_router: Type[IterQMR]):
-        router = qubit_router(self.circuit, TimeQ2Searcher)
+    def qubit_mapping_routing(self, qubit_mapper: Callable[[Circuit], Mapping], qubit_router: Type[IterQMR], layer_orderer: LayerOrderer | Type[LayerOrderer]):
+        router = qubit_router(self.circuit, layer_orderer)
         router.init_mapping(qubit_mapper)
         router.rout()
         self.circuit = router.get_circuit()
