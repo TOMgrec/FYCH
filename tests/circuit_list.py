@@ -72,7 +72,7 @@ for _ in range(20):
 
 CIRCUITS.append({"name": "Test Circuit 4", "circuit": circuit4, "code": "4"})
 
-# Circuit de test 5 : circuit avec de nombreuses protes à 2 qubits
+# Circuit de test 5 : circuit avec de nombreuses portes à 2 qubits
 
 n = 8
 topo_graph5 = nx.Graph()
