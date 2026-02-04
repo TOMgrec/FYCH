@@ -1,45 +1,39 @@
 # PyZX - Python library for quantum circuit rewriting
 #        and optimization using the ZX-calculus
 # Copyright (C) 2018 - Aleks Kissinger and John van de Wetering
+#
+# Modifications (project FYCH_Léo):
+# - Accepts an `AnnotatedZX` wrapper (see src/ZX/zx_and_data_v2.py) in simplification passes
+# - Keeps vertex annotations consistent across rewrites (spider/pivot/lcomp mainly)
 
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
+"""ZX-diagram simplification strategies (PyZX fork).
 
-#    http://www.apache.org/licenses/LICENSE-2.0
+This module is largely based on `pyzx.simplify`, with small adaptations so that
+it can operate on either:
+- a raw `pyzx.graph.base.BaseGraph`, or
+- an `AnnotatedZX` wrapper carrying a `.g` graph + `.store` annotation payloads.
 
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
-"""This module contains the ZX-diagram simplification strategies of PyZX.
-Each strategy is based on applying some combination of the rewrite rules in the rules_ module.
-The main procedures of interest are :func:`clifford_simp` for simple reductions,
-:func:`full_reduce` for the full rewriting power of PyZX, and :func:`teleport_reduce` to
-use the power of :func:`full_reduce` while not changing the structure of the graph.
+The public API mirrors PyZX's simplify module.
 """
+
+from __future__ import annotations
+
+import itertools
+from functools import reduce
+from typing import Any, Callable, Dict, Generic, Iterator, List, Optional, Set, Tuple, Union, cast
+
+import pyzx as zx
+from pyzx.circuit import Circuit
+from pyzx.graph.base import BaseGraph, ET, VT
+from pyzx.rules import *  # noqa: F403 (PyZX exposes rules as free functions)
+from pyzx.utils import EdgeType, VertexType, phase_is_clifford, toggle_edge, vertex_is_zx
+
 
 __all__ = ['bialg_simp','spider_simp', 'id_simp', 'phase_free_simp', 'pivot_simp',
         'pivot_gadget_simp', 'pivot_boundary_simp', 'gadget_simp',
         'lcomp_simp', 'clifford_simp', 'tcount', 'to_gh', 'to_rg',
         'full_reduce', 'teleport_reduce', 'reduce_scalar', 'supplementarity_simp',
         'to_clifford_normal_form_graph', 'to_graph_like', 'is_graph_like']
-
-from ast import Mult
-from functools import reduce
-from optparse import Option
-from typing import List, Callable, Optional, Union, Generic, Tuple, Dict, Iterator, cast
-
-from pyzx.utils import EdgeType, VertexType, phase_is_clifford, toggle_edge, vertex_is_zx, toggle_vertex
-from pyzx.rules import *
-from pyzx.graph.base import BaseGraph, VT, ET
-from pyzx.graph.multigraph import Multigraph
-from pyzx.circuit import Circuit
-from typing import Any, Optional, Union, Callable, List, Tuple, Dict, cast
-from pyzx.graph.base import BaseGraph, VT, ET
-from pyzx.utils import VertexType
 
 # ---- detection AnnotatedZX sans import cyclique
 def _is_annotatedzx(obj: Any) -> bool:

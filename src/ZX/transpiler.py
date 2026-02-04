@@ -1,35 +1,71 @@
+"""
+Transpiler helpers (work-in-progress).
+
+The goal of this module is to expose a higher-level "Transpiler" object that can:
+- run full graph-level reduction on an AnnotatedZX,
+- select and optimize subgraphs (hardware-aware later),
+- return a simplified circuit in the target gate set.
+
+For now, only the structure + a default vertex-selection heuristic is provided.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Callable, Optional, Sequence
+
 from src.ZX.zx_and_data_v2 import AnnotatedZX
-from typing import Callable, Any, Optional, Union
 from src.core.gate import IBM_GATESET
-import pyzx as zx
-from pyzx.graph.base import BaseGraph, VT,ET
-from pyzx.utils import EdgeType, VertexType
-from pyzx.simplify import interior_clifford_simp, pivot_gadget_simp,clifford_simp,gadget_simp
-#from src.core.transpiler import Transpiler
+
+
+VertexSelector = Callable[[AnnotatedZX, int], Sequence[int]]
+
 
 class Transpiler:
+    """A small convenience wrapper around an AnnotatedZX graph."""
 
-    def __init__(self, g:AnnotatedZX):
-        self.g = g
-        self.base = IBM_GATESET
+    def __init__(self, graph: AnnotatedZX) -> None:
+        self.g = graph
+        self.base_gateset = IBM_GATESET
+
+    # ------------------------------------------------------------------
+    # Selection rules
+    # ------------------------------------------------------------------
 
     @staticmethod
-    def rule_default(anng:AnnotatedZX,n:int):
-        """renvoie une liste contenant les n sommets de plus grand degré"""
-        assert n <= len(anng.g.vertices()), "n supérieur au nombre de sommets du graphe !"
-        vertices = list(anng.g.vertices())
-        vertices.sort(key=lambda v: anng.g.vertex_degree(v), reverse=True)
+    def select_top_degree_vertices(ax: AnnotatedZX, n: int) -> list[int]:
+        """Return the `n` vertices of highest degree (descending)."""
+        vertices = list(ax.g.vertices())
+        if n > len(vertices):
+            raise ValueError("n is larger than the number of vertices in the graph.")
+        vertices.sort(key=lambda v: ax.g.vertex_degree(v), reverse=True)
         return vertices[:n]
 
-## FULL REDUCE A MODIFIER ET OVERRIDE POUR INCORPORER LES MODIFS DE LABELS !    
+    # ------------------------------------------------------------------
+    # Core passes
+    # ------------------------------------------------------------------
 
-    def full_reduce(self, *,quiet:bool=True, stats:Optional[Any]=None) -> None:
-        self.g.full_reduce_hooked()
+    def full_reduce(self, *, quiet: bool = True) -> None:
+        """Run the project reduction loop (keeps annotations consistent)."""
+        # `quiet` is forwarded to simplify passes in simplifyZX via AnnotatedZX.full_reduce_hooked.
+        self.g.full_reduce_hooked(quiet=quiet)
 
+    def optimize_subgraph(self, selector: Optional[VertexSelector] = None, *, n: int = 10) -> None:
+        """Extract a subgraph and optimize it (placeholder).
 
-    def optimize_subgraph(self,rule:Optional[Callable[[Any],Any]]):
-        if rule == None:
-            rule = Transpiler.rule_default
-        subgraph : AnnotatedZX = self.g.extract_subgraph(rule(self.g))
-        pass # A COMPLETER
+        Parameters
+        ----------
+        selector:
+            Function `(ax, n) -> vertices`. If None, uses top-degree heuristic.
+        n:
+            Size of the region.
+        """
+        selector = selector or Transpiler.select_top_degree_vertices
+        _region = selector(self.g, n)
 
+        # TODO: implement using:
+        #   bundle = self.g.extract_subgraph(...)
+        #   boxify_subgraph(bundle, ...)
+        #   bundle.sub.full_reduce_hooked()
+        #   frag = zx_subgraph_to_annotatedzx(bundle.sub)
+        #   replace_subgraph_by_fragment(self.g, bundle, frag)
+        raise NotImplementedError("Subgraph optimization is not implemented yet.")
