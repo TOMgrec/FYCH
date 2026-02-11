@@ -118,15 +118,12 @@ class ParallelCircuit:
             oplist (OpList): Les portes linéarisées.
         """
 
-        class Converter(LayerOrderer):
+        class Converter(NaifLayerOrderer):
             oplist: OpList = None
 
             def link(self, iter_parallel: IterParallel) -> None:
                 super().link(iter_parallel)
                 self.oplist = OpList(iter_parallel.nbqubits)
-
-            def choose_next(self, possible_gates: list[Op]) -> Op:
-                return possible_gates[0]
             
             def update_forward(self, op: Op):
                 self.oplist.append(op)
@@ -191,15 +188,12 @@ class ParallelCircuit:
             end_iter (IterParallel): L'itérateur de fin de l'extraction.
         """
 
-        class Extractor(LayerOrderer):
+        class Extractor(NaifLayerOrderer):
             pcirc: ParallelCircuit = None
 
             def link(self, iter_parallel: IterParallel) -> None:
                 super().link(iter_parallel)
                 self.pcirc = ParallelCircuit(iter_parallel.nbqubits)
-
-            def choose_next(self, possible_gates: list[Op]) -> Op:
-                return possible_gates[0]
             
             def update_forward(self, op: Op):
                 self.pcirc.add_op(op)
@@ -256,6 +250,13 @@ class LayerOrderer(ABC):
 
 
 
+class NaifLayerOrderer(LayerOrderer):
+    def update_forward(self, op: Op) -> None:
+        pass
+
+    def choose_next(self, possible_gates: list[Op]) -> Op:
+        return possible_gates[0]
+
 
 
 class IterParallel:
@@ -277,7 +278,7 @@ class IterParallel:
     only2q: bool
 
 
-    def __init__(self, pcirc: ParallelCircuit, layer_orderer: LayerOrderer | Type[LayerOrderer], only2q: bool = True) -> None:
+    def __init__(self, pcirc: ParallelCircuit, layer_orderer: LayerOrderer | Type[LayerOrderer] = NaifLayerOrderer, only2q: bool = True) -> None:
         """Initialise un IterParallel.
 
         Args:
