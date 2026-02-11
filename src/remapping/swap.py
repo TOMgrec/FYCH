@@ -73,10 +73,11 @@ class IterQMR(ABC):
         self.out_map = self.in_map.inv()
         while len(self.iter_parallel.explore_for_2q()) != 0:
             c_q2searcher = self.iter_parallel.copy()
-            swaps, pgate = self.calc_swaps(c_q2searcher)
+            swaps, pgates = self.calc_swaps(c_q2searcher)
             for swap in swaps:
                 self.insert_swap(*swap)
-            self.iter_parallel.forward(Op(CX, *pgate))
+            for pgate in pgates:
+                self.iter_parallel.forward(Op(CX, *pgate))
 
     def get_circuit(self):
         res = Circuit(self.nbqubits, self.topo)
@@ -86,20 +87,21 @@ class IterQMR(ABC):
         return res
             
     @abstractmethod
-    def calc_swaps(self, iter_parallel: IterParallel) -> tuple[list[tuple[int,int]], tuple[int,int]]:
+    def calc_swaps(self, iter_parallel: IterParallel) -> tuple[list[tuple[int,int]], list[tuple[int,int]]]:
         """Calcule les SWAP a intégrer à partir de l'état actuel du circuit.
 
         Args:
             q2searcher (Q2Searcher): état actuel
 
         Returns:
-            (list_of_swaps, gate_place): couple des swaps à intégrer et la place finale de la porte sélectionnée.
+            (list_of_swaps, list_of_gates): couple des swaps à intégrer 
+                et les portes sélectionnées comme étant éxécutable (indiqués par leur position FINALE).
         """
         pass
 
 
 class SimpleQMR(IterQMR):
-    def calc_swaps(self, iter_parallel: IterParallel) -> tuple[list[tuple[int,int]], tuple[int,int]]:
+    def calc_swaps(self, iter_parallel: IterParallel) -> tuple[list[tuple[int,int]], list[tuple[int,int]]]:
         op = iter_parallel.get_next()
         assert op
         
@@ -108,4 +110,5 @@ class SimpleQMR(IterQMR):
         swaps = []
         for i in range(len(path) - 2):
             swaps.append((path[i], path[i+1]))
-        return swaps, (path[-2],path[-1])
+        return swaps, [(path[-2],path[-1])]
+    
