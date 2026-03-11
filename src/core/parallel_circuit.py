@@ -465,18 +465,17 @@ class IterParallel:
             workit = self.copy()
             workli = workit.get_layer()
             layers = [workli]
-            while True : ###### Que se passe t'il quand on avance après le circuit dans forward
+            while  len(workli) != 0 : ###### Que se passe t'il quand on avance après le circuit dans forward
                 try :
                     for op in workli : 
                         workit.forward(op)
+                    workli = workit.get_layer()
                 except Exception as e :
                     break
-                workli = workit.get_layer()
                 layers.append(workli)
             return layers
 
-    def get_executable2q(self, permu) -> list[Op]:
-        layers = self.getall_layers()
-        marques = [False for i in range(self.nbqubits)]
-        ### TO be continued.
+    
+
+    
 
