@@ -100,4 +100,4 @@ circuit_qmr.add_op(CX, 0, 3)
 
 CIRCUITS.append({"name": "Test Circuit QMR", "circuit": circuit_qmr, "code": "qmr"})
 
-# ... d'autres circuits de tests peuvent être ajoutés ici
+# d'autres circuits de tests peuvent être ajoutés ici
