@@ -439,25 +439,7 @@ class IterParallel:
                     found_ids[node.value.id] = q
         return pos_ops
 
-
-    def valid_parallel_conv(circuit: Circuit) -> bool:
-        from qiskit.quantum_info import Operator
-        cq1 = circuit.to_qiskit()
-        print(cq1)
-        try:
-            pcirc = ParallelCircuit.from_oplist(circuit.get_ops())
-        except ValueError as e:
-            print(e.args[0])
-            print("Ignore : porte à 3 qubits")
-            return True
-        c2 = Circuit(circuit.nbqubits, circuit.topo)
-        c2.ops = pcirc.to_oplist()
-        cq2 = c2.to_qiskit()
-        op1 = Operator(cq1)
-        op2 = Operator(cq2)
-        return op1.equiv(op2)
-
-    def getall_layers(self) -> list[list[Op]]:
+    def get_all_layers(self) -> list[list[Op]]:
             """Renvoie la liste des layers après l'itérateur.
             
             Returns:
@@ -481,3 +463,21 @@ class IterParallel:
         marques = [False for i in range(self.nbqubits)]
         ### TO be continued.
 
+
+
+def valid_parallel_conv(circuit: Circuit) -> bool:
+    from qiskit.quantum_info import Operator
+    cq1 = circuit.to_qiskit()
+    print(cq1)
+    try:
+        pcirc = ParallelCircuit.from_oplist(circuit.get_ops())
+    except ValueError as e:
+        print(e.args[0])
+        print("Ignore : porte à 3 qubits")
+        return True
+    c2 = Circuit(circuit.nbqubits, circuit.topo)
+    c2.ops = pcirc.to_oplist()
+    cq2 = c2.to_qiskit()
+    op1 = Operator(cq1)
+    op2 = Operator(cq2)
+    return op1.equiv(op2)
