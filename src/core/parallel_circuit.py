@@ -118,15 +118,12 @@ class ParallelCircuit:
             oplist (OpList): Les portes linéarisées.
         """
 
-        class Converter(LayerOrderer):
+        class Converter(NaifLayerOrderer):
             oplist: OpList = None
 
             def link(self, iter_parallel: IterParallel) -> None:
                 super().link(iter_parallel)
                 self.oplist = OpList(iter_parallel.nbqubits)
-
-            def choose_next(self, possible_gates: list[Op]) -> Op:
-                return possible_gates[0]
             
             def update_forward(self, op: Op):
                 self.oplist.append(op)
@@ -191,15 +188,12 @@ class ParallelCircuit:
             end_iter (IterParallel): L'itérateur de fin de l'extraction.
         """
 
-        class Extractor(LayerOrderer):
+        class Extractor(NaifLayerOrderer):
             pcirc: ParallelCircuit = None
 
             def link(self, iter_parallel: IterParallel) -> None:
                 super().link(iter_parallel)
                 self.pcirc = ParallelCircuit(iter_parallel.nbqubits)
-
-            def choose_next(self, possible_gates: list[Op]) -> Op:
-                return possible_gates[0]
             
             def update_forward(self, op: Op):
                 self.pcirc.add_op(op)
@@ -256,6 +250,13 @@ class LayerOrderer(ABC):
 
 
 
+class NaifLayerOrderer(LayerOrderer):
+    def update_forward(self, op: Op) -> None:
+        pass
+
+    def choose_next(self, possible_gates: list[Op]) -> Op:
+        return possible_gates[0]
+
 
 
 class IterParallel:
@@ -277,7 +278,7 @@ class IterParallel:
     only2q: bool
 
 
-    def __init__(self, pcirc: ParallelCircuit, layer_orderer: LayerOrderer | Type[LayerOrderer], only2q: bool = True) -> None:
+    def __init__(self, pcirc: ParallelCircuit, layer_orderer: LayerOrderer | Type[LayerOrderer] = NaifLayerOrderer, only2q: bool = True) -> None:
         """Initialise un IterParallel.
 
         Args:
@@ -438,25 +439,7 @@ class IterParallel:
                     found_ids[node.value.id] = q
         return pos_ops
 
-
-    def valid_parallel_conv(circuit: Circuit) -> bool:
-        from qiskit.quantum_info import Operator
-        cq1 = circuit.to_qiskit()
-        print(cq1)
-        try:
-            pcirc = ParallelCircuit.from_oplist(circuit.get_ops())
-        except ValueError as e:
-            print(e.args[0])
-            print("Ignore : porte à 3 qubits")
-            return True
-        c2 = Circuit(circuit.nbqubits, circuit.topo)
-        c2.ops = pcirc.to_oplist()
-        cq2 = c2.to_qiskit()
-        op1 = Operator(cq1)
-        op2 = Operator(cq2)
-        return op1.equiv(op2)
-
-    def getall_layers(self) -> list[list[Op]]:
+    def get_all_layers(self) -> list[list[Op]]:
             """Renvoie la liste des layers après l'itérateur.
             
             Returns:
@@ -479,3 +462,21 @@ class IterParallel:
 
     
 
+
+
+def valid_parallel_conv(circuit: Circuit) -> bool:
+    from qiskit.quantum_info import Operator
+    cq1 = circuit.to_qiskit()
+    print(cq1)
+    try:
+        pcirc = ParallelCircuit.from_oplist(circuit.get_ops())
+    except ValueError as e:
+        print(e.args[0])
+        print("Ignore : porte à 3 qubits")
+        return True
+    c2 = Circuit(circuit.nbqubits, circuit.topo)
+    c2.ops = pcirc.to_oplist()
+    cq2 = c2.to_qiskit()
+    op1 = Operator(cq1)
+    op2 = Operator(cq2)
+    return op1.equiv(op2)
