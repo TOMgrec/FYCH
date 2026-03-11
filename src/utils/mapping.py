@@ -29,6 +29,9 @@ class Mapping:
     def transform(self, a, direct=True):
         return self.m_perm[a] if direct else self.m_inv[a]
     
+    def __getitem__(self, i):
+        return self.m_perm[i]
+    
     def inv(self) -> 'Mapping':
         return Mapping(self.m_inv)
 

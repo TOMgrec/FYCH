@@ -22,11 +22,11 @@
 Les mappings sont des listes de taille n qui donnent la transformation : [qubits logique] -> [qubits physique].
 """
 
-from src.core.circuit import Circuit
+from src.core.circuit import Circuit, Op
 import networkx as nx
 from networkx.algorithms.isomorphism import GraphMatcher
 from src.utils.mapping import Mapping
-
+from src.remapping.swap import IterQMR
 
 
 
@@ -114,3 +114,82 @@ def swaps_to_perm(circuit: Circuit, li: list[tuple[int, int]]):
     return permu
 
 
+
+class HailQMR(IterQMR):
+
+    def get_executable2q(self, permu: Mapping) -> list[Op]:
+        layers = self.iter_parallel.get_all_layers()
+        realisables = [True for i in range(self.nbqubits)]
+        li_exe2q = []
+        for e in layers :
+            for g in e :
+                if ((permu[g.qubits[0]], permu[g.qubits[1]]) in self.topo.edges()) and realisables[permu[g.qubits[0]]] and realisables[permu[g.qubits[1]]] :
+                    li_exe2q.append((permu[g.qubits[0]], permu[g.qubits[1]]))
+                else :
+                    realisables[permu[g.qubits[0]]] = False
+                    realisables[permu[g.qubits[1]]] = False
+        return li_exe2q
+    
+    def get_bests_sw(self) -> list[tuple[list, list]]:
+        """"détermine les listes de swaps les plus efficaces"""
+        allisw = self.swaps_li()
+        avg = 0
+        res = []
+        for e in allisw :
+            permu = Mapping(n = self.nbqubits)
+            nb = len(e)
+            for g in e:
+                permu.add_swap(g[0], g[1])
+            li_ex = self.get_executable2q(permu)
+            if len(li_ex)/nb > avg :
+                avg = len(li_ex)/nb
+                res = [e, li_ex]
+            elif len(li_ex)/nb == avg :
+                res.append((e, li_ex))
+        return res
+    
+    def post_processing(self, li):
+        """choisit parmi les listes de swaps les plus efficaces la meilleure heuristiquement"""
+        val = 0
+        d = nx.diameter(self.topo)
+        layers = self.iter_parallel.get_all_layers()
+        res = ([], [])
+        for e in li:
+            tv = 0
+            permu = Mapping(n = self.nbqubits)
+            for g in e[0]:
+                permu.add_swap(g[0], g[1])
+            for i in range(len(layers)):
+                for o in layers[i]:
+                    tv += (len(layers) - i) * (d - nx.shortest_path_length(self.topo, source=o.qubits[0], target=o.qubits[1]))
+            if tv > val :
+                tv = val
+                res = e
+        return res
+
+
+    def calc_swaps(self, iter_parallel):
+        li_gatex =  self.get_executable2q(Mapping(n = self.nbqubits))
+        if len(li_gatex) > 0 :
+            return ([], li_gatex)
+        else :
+            li_cand = self.get_bests_sw()
+            return self.post_processing(li_cand)
+            
+
+
+    def swaps_li(circuit: Circuit):
+        """Calcule toutes les listes de au plus 3 swaps possibles et renvoie une liste de liste de tuples"""
+        li_swaps = []
+        for i in range(circuit.nbqubits - 1):
+            for j in range(i+1, circuit.nbqubits):
+                li_swaps.append([(i, j)])
+        n1 = len(li_swaps)
+        for i in range(n1):
+            for j in range(n1):
+                li_swaps.append([li_swaps[i][0], li_swaps[i][0]])
+        n2 = len(li_swaps)
+        for i in range(n1):
+            for j in range(n1, n2):
+                li_swaps.append([li_swaps[i][0], li_swaps[j][0], li_swaps[j][1]])
+        return li_swaps

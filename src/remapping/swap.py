@@ -78,6 +78,7 @@ class IterQMR(ABC):
                 self.insert_swap(*swap)
             for pgate in pgates:
                 self.iter_parallel.forward(Op(CX, *pgate))
+                self.iter_parallel.explore_for_2q()
 
     def get_circuit(self):
         res = Circuit(self.nbqubits, self.topo)
