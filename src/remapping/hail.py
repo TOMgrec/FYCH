@@ -105,3 +105,12 @@ def hail_mapping(circuit: Circuit):
 def verify_hail(circuit: Circuit):
     mapping = hail_mapping(circuit)
     return mapping._is_valid()
+
+def swaps_to_perm(circuit: Circuit, li: list[tuple[int, int]]):
+    permu = [i for i in range(circuit.nbqubits)]
+    for j in li:
+        permu[j[0]] = j[1]
+        permu[j[1]] = j[0]
+    return permu
+
+
