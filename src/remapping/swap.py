@@ -1,5 +1,3 @@
-from cycler import K
-
 from src.core.parallel_circuit import ParallelCircuit, IterParallel, LayerOrderer
 from src.core.gate import CX
 from src.core.circuit import Circuit, Op
