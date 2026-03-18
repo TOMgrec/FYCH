@@ -6,7 +6,7 @@ from src.core.parallel_circuit import valid_parallel_conv
 import sys
 import argparse
 
-from tests.swap_remap import test_hail_remap, test_iter_qmr, test_iter_parallel
+from tests.swap_remap import test_hail_remap, test_iter_qmr, test_iter_parallel, test_kqmr
 
 TESTS = [
     {"name": "Décomposition", "func": decompose_test, "code": "d"},
@@ -19,7 +19,8 @@ TESTS = [
     {"name": "IterParallel", "func": test_iter_parallel, "code": "q2s"},
     {"name": "IterQMR", "func": test_iter_qmr, "code": "iqmr"},
     {"name": "Réordonnancement Naïf 1", "func": reordonnancement_naif1_test, "code": "r1"},
-    {"name": "HailQMR", "func": test_hail_remap, "code":"hr"}
+    {"name": "HailQMR", "func": test_hail_remap, "code":"hr"},
+    {"name": "KQMR", "func": test_kqmr, "code":"kqmr"}
 ]
 
 

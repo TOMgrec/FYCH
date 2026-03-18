@@ -56,7 +56,7 @@ rd.seed(42)
 
 N = 100
 
-NAME = "hail"
+NAME = "simple"
 
 nq = 10
 ng = 50
@@ -92,7 +92,7 @@ with open(f"stats/FYCH/{NAME}_q{nq}_g{ng}_N{N}({date.today().strftime('%Y-%m-%d_
 
         ### Transpilation ###
         transpile = Transpiler(c_circuit)
-        transpile.qubit_mapping_routing(hail_mapping, HailQMR, TimeOrderer)
+        transpile.qubit_mapping_routing(hail_mapping, SimpleQMR, TimeOrderer)
         #####################
 
 

@@ -1,3 +1,5 @@
+from cycler import K
+
 from src.core.parallel_circuit import ParallelCircuit, IterParallel, LayerOrderer
 from src.core.gate import CX
 from src.core.circuit import Circuit, Op
@@ -78,7 +80,7 @@ class IterQMR(ABC):
                 self.insert_swap(*swap)
             for pgate in pgates:
                 self.iter_parallel.forward(Op(CX, *pgate))
-                self.iter_parallel.explore_for_2q()
+                self.iter_parallel.explore_for_2q() # enable for multiline qubit passing
 
     def get_circuit(self):
         res = Circuit(self.nbqubits, self.topo)
@@ -113,3 +115,47 @@ class SimpleQMR(IterQMR):
             swaps.append((path[i], path[i+1]))
         return swaps, [(path[-2],path[-1])]
     
+
+class NextKQMR(IterQMR):
+    K = 3
+
+    def __init__(self, circuit: Circuit, layer_orderer: LayerOrderer | LayerOrderer) -> None:
+        super().__init__(circuit, layer_orderer)
+
+    def rec_search(self, iter_parallel: IterParallel, k: int, perm: Mapping) -> tuple[list[tuple[int, int]], list[tuple[int, int]], int]:
+        if k==0:
+            return [],[], 0
+        w_gate = iter_parallel.get_next()
+        if w_gate==None:
+            return [],[], 0
+        paths = nx.all_shortest_paths(self.topo, perm[w_gate.qubits[0]], perm[w_gate.qubits[1]])
+        explored_edges = {}
+        for path in paths:
+            for i in range(len(path)-1):
+                edge = path[i], path[i+1]
+                if not edge in explored_edges:
+                    permC = perm.copy()
+                    for j in range(i):
+                        permC.add_swap(path[j], path[j+1])
+                    for j in range(i+1, len(path)-1):
+                        permC.add_swap(path[j], path[j+1])
+                    explored_edges[edge] = self.rec_search(iter_parallel.copy(), k-1, permC)
+        best_edge = min(explored_edges, key=lambda e : explored_edges[e][2])
+        o_e, c_g, v = explored_edges[best_edge]
+        return [best_edge] + o_e, [(w_gate.qubits[0], w_gate.qubits[1])] + c_g, v + len(path) - 1
+
+
+
+    def calc_swaps(self, iter_parallel: IterParallel) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
+        layered_gates = [(g.qubits[0], g.qubits[1]) for g in iter_parallel.get_layer()]
+        fus_edge, gates, _ = self.rec_search(iter_parallel, self.K, Mapping(n=self.nbqubits))
+        #lay_res = [(e,g) for e,g in zip(fus_edge, gates) if g in layered_gates]
+        lay_res = [(fus_edge[0], gates[0])]
+        swaps = []
+        for e,g in lay_res:
+            path0 = nx.shortest_path(self.topo, g[0], e[0])
+            path1 = nx.shortest_path(self.topo, g[1], e[1])
+            for path in [path0, path1]:
+                for i in range(len(path)-1):
+                    swaps.append((path[i], path[i+1]))
+        return swaps, [e for e,_ in lay_res]
