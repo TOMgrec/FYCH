@@ -117,17 +117,19 @@ def swaps_to_perm(circuit: Circuit, li: list[tuple[int, int]]):
 
 class HailQMR(IterQMR):
 
-    def get_executable2q(self, permu: Mapping) -> list[Op]:
+    def get_executable2q(self, permu: Mapping) -> list[tuple[int, int]]:
         layers = self.iter_parallel.get_all_layers()
         realisables = [True for i in range(self.nbqubits)]
         li_exe2q = []
         for e in layers :
             for g in e :
-                if ((permu[g.qubits[0]], permu[g.qubits[1]]) in self.topo.edges()) and realisables[permu[g.qubits[0]]] and realisables[permu[g.qubits[1]]] :
+                if ((permu[g.qubits[0]], permu[g.qubits[1]]) in self.topo.edges()) and (realisables[permu[g.qubits[0]]]) and (realisables[permu[g.qubits[1]]]) :
                     li_exe2q.append((permu[g.qubits[0]], permu[g.qubits[1]]))
+                    print("gate executable : ", g.qubits[0], g.qubits[1], "permute : ", permu[g.qubits[0]], permu[g.qubits[1]])
                 else :
                     realisables[permu[g.qubits[0]]] = False
                     realisables[permu[g.qubits[1]]] = False
+        #print("executable 2q gates : ", li_exe2q)
         return li_exe2q
     
     def get_bests_sw(self) -> list[tuple[list, list]]:
@@ -136,16 +138,20 @@ class HailQMR(IterQMR):
         avg = 0
         res = []
         for e in allisw :
+            #print("swap list : ",e)
             permu = Mapping(n = self.nbqubits)
             nb = len(e)
             for g in e:
+                #print("gates : ", g)
                 permu.add_swap(g[0], g[1])
             li_ex = self.get_executable2q(permu)
             if len(li_ex)/nb > avg :
                 avg = len(li_ex)/nb
-                res = [e, li_ex]
+                res = [(e, li_ex)]
             elif len(li_ex)/nb == avg :
                 res.append((e, li_ex))
+        #print("meilleure moyenne :",avg,"res:", res)
+        #print("meilleur swaps list (pre-process) : ", res)
         return res
     
     def post_processing(self, li):
@@ -156,38 +162,58 @@ class HailQMR(IterQMR):
         res = ([], [])
         for e in li:
             tv = 0
+            #print("val :", val)
             permu = Mapping(n = self.nbqubits)
             for g in e[0]:
                 permu.add_swap(g[0], g[1])
             for i in range(len(layers)):
+                #print("longeur layer :", len(layers))
                 for o in layers[i]:
-                    tv += (len(layers) - i) * (d - nx.shortest_path_length(self.topo, source=o.qubits[0], target=o.qubits[1]))
+                    #print("gate : ", o.qubits[0], o.qubits[1], "permute : ", permu[o.qubits[0]], permu[o.qubits[1]])
+                    tv += (len(layers) - i) * (d + 1 - nx.shortest_path_length(self.topo, source=o.qubits[0], target=o.qubits[1]))
+                    #print("tv :", tv)
             if tv > val :
                 tv = val
                 res = e
+        #print("meilleur swap list (post-process) : ", res)
         return res
 
 
     def calc_swaps(self, iter_parallel):
         li_gatex =  self.get_executable2q(Mapping(n = self.nbqubits))
         if len(li_gatex) > 0 :
+            print("there is gatex")
+            print("executable 2q gates : ", li_gatex)
             return ([], li_gatex)
         else :
             li_cand = self.get_bests_sw()
-            return self.post_processing(li_cand)
+            if len(li_cand) > 0 :
+                return self.post_processing(li_cand)
+            else :
+                layers = iter_parallel.get_all_layers()
+                min = nx.diameter(self.topo) + 1
+                prov = []
+                for o in layers[0]:
+                    d = nx.shortest_path_length(self.topo, source=o.qubits[0], target=o.qubits[1])
+                    if d < min :
+                        min = d
+                        prov = [o.qubits[0], o.qubits[1]]
+                path = nx.shortest_path(self.topo, source=prov[0], target=prov[1])
+                return ([(path[0], path[1])], [])
             
 
 
-    def swaps_li(circuit: Circuit):
+    def swaps_li(circuit: Circuit)->list[list[tuple[int, int]]]:
         """Calcule toutes les listes de au plus 3 swaps possibles et renvoie une liste de liste de tuples"""
         li_swaps = []
         for i in range(circuit.nbqubits - 1):
             for j in range(i+1, circuit.nbqubits):
-                li_swaps.append([(i, j)])
+                if (i,j) in circuit.topo.edges():
+                    li_swaps.append([(i, j)])
         n1 = len(li_swaps)
         for i in range(n1):
             for j in range(n1):
-                li_swaps.append([li_swaps[i][0], li_swaps[i][0]])
+                li_swaps.append([li_swaps[i][0], li_swaps[j][0]])
         n2 = len(li_swaps)
         for i in range(n1):
             for j in range(n1, n2):

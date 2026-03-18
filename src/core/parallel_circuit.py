@@ -456,6 +456,10 @@ class IterParallel:
                 except Exception as e :
                     break
                 layers.append(workli)
+            for i in range(len(layers)) :
+                for op in layers[i] :
+                    print("layer ", i, " : ", op.qubits[0], op.qubits[1] if len(op.qubits) > 1 else None)
+            #print("longeur all", len(layers))
             return layers
 
     
