@@ -118,6 +118,9 @@ def swaps_to_perm(circuit: Circuit, li: list[tuple[int, int]]):
 
 
 class HailQMR(IterQMR):
+    def __init__(self, circuit, layer_orderer):
+        super().__init__(circuit, layer_orderer)
+        self.counter = 0
 
     def get_executable2q(self, permu: Mapping) -> list[tuple[int, int]]:
         layers = self.iter_parallel.get_all_layers()
@@ -136,7 +139,8 @@ class HailQMR(IterQMR):
     
     def get_bests_sw(self) -> tuple[list[tuple[list, list]], float]:
         """"détermine les listes de swaps les plus efficaces"""
-        allisw = swaps_li(self.ref_circuit)
+        #allisw = swaps_li(self.ref_circuit)
+        allisw = swaps_li2(pre_calc_edges(self.iter_parallel.get_all_layers()))
         avg = 0
         res = []
         for e in allisw :
@@ -192,6 +196,7 @@ class HailQMR(IterQMR):
             if len(li_cand) > 0  and avg > 0:
                 return self.post_processing(li_cand)
             else :
+                self.counter += 1
                 layers = iter_parallel.get_all_layers()
                 min = nx.diameter(self.topo) + 1
                 prov = []
@@ -219,3 +224,38 @@ def swaps_li(circuit: Circuit)->list[list[tuple[int, int]]]:
         for j in range(n1, n2):
             li_swaps.append([li_swaps[i][0], li_swaps[j][0], li_swaps[j][1]])
     return li_swaps
+
+def swaps_li2(edges: list[tuple[int, int]])->list[list[tuple[int, int]]]:
+    """Calcule toutes les listes de au plus 3 swaps possibles et renvoie une liste de liste de tuples"""
+    li_swaps = []
+    for (i,j) in edges:
+        li_swaps.append([(i, j)])
+    n1 = len(li_swaps)
+    for i in range(n1):
+        for j in range(n1):
+            li_swaps.append([li_swaps[i][0], li_swaps[j][0]])
+    n2 = len(li_swaps)
+    for i in range(n1):
+        for j in range(n1, n2):
+            li_swaps.append([li_swaps[i][0], li_swaps[j][0], li_swaps[j][1]])
+    return li_swaps
+
+def pre_calc_edges(layers: list[list[Op]])->list[tuple[int, int]]:
+    """Calcule la liste des arêtes impliquées dans les portes 2q du circuit"""
+    edges = []
+    if len(layers) == 0:
+        return edges
+    if len(layers) == 1:
+        for op in layers[0]:
+            if len(op.qubits) == 2:
+                edges.append((op.qubits[0], op.qubits[1]))
+        return edges
+    if len(layers) == 2:
+        for op in layers[0] + layers[1]:
+            if len(op.qubits) == 2:
+                edges.append((op.qubits[0], op.qubits[1]))
+        return edges
+    for op in layers[0] + layers[1] + layers[2]:
+        if len(op.qubits) == 2:
+            edges.append((op.qubits[0], op.qubits[1]))
+    return edges
