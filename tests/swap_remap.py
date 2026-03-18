@@ -1,6 +1,6 @@
 from src.core.circuit import Circuit
 from src.core.parallel_circuit import ParallelCircuit, IterParallel
-from src.remapping.hail import hail_mapping
+from src.remapping.hail import HailQMR, hail_mapping
 from src.remapping.swap import TimeOrderer, IterQMR, SimpleQMR
 from src.core.transpiler import Transpiler
 from qiskit import QuantumCircuit
@@ -40,8 +40,6 @@ def circuit_equivalence(c1: Circuit, c2: Circuit):
     cq2 = added_swap_qiskit(c2)
     op1 = Operator(cq1)
     op2 = Operator(cq2)
-    print(cq1)
-    print(cq2)
     return op1.equiv(op2)
 
 def test_iter_qmr(circuit: Circuit):
@@ -50,6 +48,20 @@ def test_iter_qmr(circuit: Circuit):
     print("\n\n\nCircuit initial : ")
     print(t.get_circuit())
     t.qubit_mapping_routing(hail_mapping, SimpleQMR, TimeOrderer)
+    print("\nCircuit final : ")
+    print(t.get_circuit())
+    print("Mapping :\n\tEntree :", t.get_circuit().in_map, "\n\tSortie :", t.get_circuit().out_map)
+    if not ensure_topology(circuit.topo, t.get_circuit()):
+        print("\n\tCircuit non compatible avec la topologie")
+        return False
+    return circuit_equivalence(t.get_circuit(), circuit)
+
+def test_hail_remap(circuit: Circuit):
+    t = Transpiler(circuit)
+    t.decompose()
+    print("\n\n\nCircuit initial : ")
+    print(t.get_circuit())
+    t.qubit_mapping_routing(hail_mapping, HailQMR, TimeOrderer)
     print("\nCircuit final : ")
     print(t.get_circuit())
     print("Mapping :\n\tEntree :", t.get_circuit().in_map, "\n\tSortie :", t.get_circuit().out_map)
