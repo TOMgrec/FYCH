@@ -1,10 +1,10 @@
 from curses.ascii import SI
 from datetime import date
 from typing import Callable
-from src.remapping.swap import SimpleQMR
+from src.remapping.swap import SimpleQMR, TimeOrderer
 from src.core.circuit import Circuit
 from src.core.transpiler import Transpiler
-from src.remapping.hail import hail_mapping, Mapping
+from src.remapping.hail import HailQMR, hail_mapping, Mapping
 
 from src.utils.metrics import METRICS
 
@@ -56,10 +56,10 @@ rd.seed(42)
 
 N = 100
 
-NAME = "ex"
+NAME = "hail"
 
-nq = 4
-ng = 10
+nq = 10
+ng = 50
 
 CIRCUITS = [
     {
@@ -92,7 +92,7 @@ with open(f"stats/FYCH/{NAME}_q{nq}_g{ng}_N{N}({date.today().strftime('%Y-%m-%d_
 
         ### Transpilation ###
         transpile = Transpiler(c_circuit)
-        transpile.qubit_mapping_routing(hail_mapping, SimpleQMR)
+        transpile.qubit_mapping_routing(hail_mapping, HailQMR, TimeOrderer)
         #####################
 
 

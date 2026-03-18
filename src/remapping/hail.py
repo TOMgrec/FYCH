@@ -134,7 +134,7 @@ class HailQMR(IterQMR):
         #print("executable 2q gates : ", li_exe2q)
         return li_exe2q
     
-    def get_bests_sw(self) -> list[tuple[list, list]]:
+    def get_bests_sw(self) -> tuple[list[tuple[list, list]], float]:
         """"détermine les listes de swaps les plus efficaces"""
         allisw = swaps_li(self.ref_circuit)
         avg = 0
@@ -152,9 +152,9 @@ class HailQMR(IterQMR):
                 res = [(e, li_ex)]
             elif len(li_ex)/nb == avg :
                 res.append((e, li_ex))
-        print("meilleure moyenne :",avg,"res:", res)
-        print("meilleur swaps list (pre-process) : ", res)
-        return res
+        #print("meilleure moyenne :",avg,"res:", res)
+        #print("meilleur swaps list (pre-process) : ", res)
+        return res, avg
     
     def post_processing(self, li):
         """choisit parmi les listes de swaps les plus efficaces la meilleure heuristiquement"""
@@ -184,12 +184,12 @@ class HailQMR(IterQMR):
     def calc_swaps(self, iter_parallel):
         li_gatex =  self.get_executable2q(Mapping(n = self.nbqubits))
         if len(li_gatex) > 0 :
-            print("there is gatex")
-            print("executable 2q gates : ", li_gatex)
+            #print("there is gatex")
+            #print("executable 2q gates : ", li_gatex)
             return ([], li_gatex)
         else :
-            li_cand = self.get_bests_sw()
-            if len(li_cand) > 0 :
+            li_cand, avg = self.get_bests_sw()
+            if len(li_cand) > 0  and avg > 0:
                 return self.post_processing(li_cand)
             else :
                 layers = iter_parallel.get_all_layers()
