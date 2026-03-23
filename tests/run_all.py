@@ -5,6 +5,7 @@ from src.remapping.hail import verify_hail
 from src.core.parallel_circuit import valid_parallel_conv
 import sys
 import argparse
+from tests.tests_zx_pass import zx_pre_semantic_small_only_test
 
 from tests.swap_remap import test_hail_remap, test_iter_qmr, test_iter_parallel, test_kqmr
 
