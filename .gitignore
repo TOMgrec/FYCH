@@ -12,3 +12,6 @@ CLAUDE.md
 AI.md
 *.log
 __init__.py
+log.txt
+*/log.txt
+QASMBench/
