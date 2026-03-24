@@ -70,7 +70,7 @@ class BenchmarkSuite:
     results: list[dict]
 
 
-    def __init__(self, name: str, metrics: List[Dict[str, Any]], mother_dir: str = "stats/FYCH"):
+    def __init__(self, name: str, metrics: List[Dict[str, Any]], mother_dir: str = "stats"):
         """
         Initialise la suite de benchmark.
         :param name: Nom de la campagne de test.
