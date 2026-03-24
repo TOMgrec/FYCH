@@ -61,6 +61,7 @@ class DataCircuit(TypedDict):
 class BenchmarkSuite:
 
     name: str
+    mother_dir: str
     output_dir: str
     metrics: list[dict[str, Any]]
 
@@ -69,7 +70,7 @@ class BenchmarkSuite:
     results: list[dict]
 
 
-    def __init__(self, name: str, metrics: List[Dict[str, Any]], output_dir: str = "stats"):
+    def __init__(self, name: str, metrics: List[Dict[str, Any]], mother_dir: str = "stats/FYCH"):
         """
         Initialise la suite de benchmark.
         :param name: Nom de la campagne de test.
@@ -77,7 +78,7 @@ class BenchmarkSuite:
         :param output_dir: Dossier de destination des résultats.
         """
         self.name = name
-        self.output_dir = output_dir
+        self.mother_dir = mother_dir
         self.metrics = metrics
         
         self.circuits = []  # Liste de dictionnaires contenant les infos du circuit
@@ -86,8 +87,9 @@ class BenchmarkSuite:
         self.results = []   # Stockage brut des résultats
         
         # Création du dossier si inexistant
-        os.makedirs(self.output_dir, exist_ok=True)
         self.timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
+        self.output_dir = os.path.join(self.mother_dir, f"{self.name}_{self.timestamp}")
+        os.makedirs(self.output_dir, exist_ok=True)
 
     # ==========================================
     # 1. CUSTOMISATION DES CIRCUITS
@@ -183,7 +185,7 @@ class BenchmarkSuite:
     # ==========================================
     def _export_logs(self):
         """Génère le fichier texte détaillé (équivalent à ton code actuel)."""
-        log_path = os.path.join(self.output_dir, f"{self.name}_{self.timestamp}.log")
+        log_path = os.path.join(self.output_dir, f"circuits.log")
         with open(log_path, "w") as f:
             f.write(f"=== BENCHMARK SUITE : {self.name} ===\n")
             f.write(f"Date : {self.timestamp}\n\n")
@@ -207,15 +209,12 @@ class BenchmarkSuite:
 
     def _export_csv(self):
         """Génère les fichiers CSV (Résultats bruts, Bilan Catégorie, Bilan Global)."""
-        base_name = os.path.join(self.output_dir, f"{self.name}_{self.timestamp}")
-        
         # --- 1. CSV RAW (Tous les résultats) ---
         metric_names = [m["name"] for m in self.metrics]
         headers = ["Method", "Category", "Circuit", "Status"] 
         headers += [f"{m}_before" for m in metric_names] + [f"{m}_after" for m in metric_names]
         
-        raw_path = f"{base_name}_raw.csv"
-        log_path = f"{base_name}_log.txt"
+        raw_path = os.path.join(self.output_dir, f"raw.csv")
         with open(raw_path, "w", newline='') as f:
             writer = csv.writer(f)
             writer.writerow(headers)
@@ -253,7 +252,7 @@ class BenchmarkSuite:
                 stats[meth]["global"][f"{m}_before"] += r['metrics_before'][m]
                 stats[meth]["global"][f"{m}_after"] += r['metrics_after'][m]
 
-        summary_path = f"{base_name}_summary.csv"
+        summary_path = os.path.join(self.output_dir, "summary.csv")
         with open(summary_path, "w", newline='') as f:
             writer = csv.writer(f)
             writer.writerow(["Method", "Scope (Category or Global)", "Count"] + 
@@ -269,10 +268,13 @@ class BenchmarkSuite:
                     row += [data[f"{m}_after"]/count for m in metric_names]
                     writer.writerow(row)
                     
-        print(f"\nSauvegarde terminée dans {self.output_dir}/ :")
-        print(f"- Logs   : {log_path}")
+        print(f"\nSauvegarde terminée dans {self.mother_dir}/ :")
         print(f"- Raw    : {raw_path}")
         print(f"- Bilans : {summary_path}")
+
+
+
+# --- Exemples d'utilisation --- #
 
 # 1. Définir des "wrappers" pour tes méthodes de transpilation
 def method_hail_naif(t: Transpiler):
@@ -283,7 +285,7 @@ def method_hail_time(t: Transpiler):
 
 if __name__ == "__main__":
     # 2. Initialiser la suite
-    suite = BenchmarkSuite(name="Test_Routing", metrics=METRICS[:-1])
+    suite = BenchmarkSuite(name="Example_old", metrics=METRICS[:-1])
 
     # 3. Ajouter les méthodes à comparer
     suite.add_method("Hail_NextK_Naif", method_hail_naif)
@@ -293,13 +295,13 @@ if __name__ == "__main__":
     # - Catégorie 1 : Petits circuits linéaires
     suite.add_random_circuits(
         category="10Q_Linear", n=50, nbqubits=10, ngates=50, 
-        topo_gen=gen_topo_lin, gates=[H, Z, SX, CX]
+        topo_gen=gen_topo_lin, gates=[CX]
     )
 
     # - Catégorie 2 : Gros circuits circulaires
     suite.add_random_circuits(
         category="20Q_Ring", n=20, nbqubits=20, ngates=100, 
-        topo_gen=gen_topo_ring, gates=[H, Z, SX, CX]
+        topo_gen=gen_topo_ring, gates=[CX]
     )
 
     # - Catégorie 3 : Liste prédéfinie (les tiens)
