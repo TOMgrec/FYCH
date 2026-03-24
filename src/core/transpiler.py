@@ -1,11 +1,68 @@
 import copy
 from src.remapping.swap import IterQMR, TimeOrderer
-from src.core.parallel_circuit import ParallelCircuit, IterParallel, LayerOrderer
-from src.core.gate import *
+from src.core.parallel_circuit import ParallelCircuit, ParallelOp, IterParallel, LayerOrderer
+from src.core.gate import (
+    H,
+    X,
+    Y,
+    Z,
+    CX,
+    SWAP,
+    Gate,
+    IBM_GATESET,
+)
+from src.core.operation import Op
+from src.core.pennylane_one_qubit import synthesize_1q_run_via_pennylane
 from typing import Callable, List, Type
 from src.core.circuit import Circuit
 from src.utils.mapping import Mapping
+from src.utils.linked_list import Node
 import networkx as nx
+
+
+def _splice_parallel_1q_run(
+    ll,
+    prev: Node[ParallelOp],
+    start: Node[ParallelOp],
+    end: Node[ParallelOp],
+    after: Node[ParallelOp] | None,
+    new_gates: list[Gate],
+) -> Node[ParallelOp]:
+    """
+    Remplace la chaîne start..end (inclus) par une chaîne de ParallelOp(new_gates),
+    avec prev.next == start et end.next == after.
+    Retourne le dernier nœud inséré.
+    """
+    if not new_gates:
+        raise ValueError("new_gates ne peut pas être vide.")
+
+    n_removed = 0
+    w = start
+    while True:
+        n_removed += 1
+        if w is end:
+            break
+        w = w.next
+        if w is None:
+            raise ValueError("Run 1q incohérent : fin de liste avant le dernier nœud du run.")
+
+    n_added = len(new_gates)
+    ll.length += n_added - n_removed
+
+    first = Node(ParallelOp(new_gates[0]))
+    tail = first
+    for g in new_gates[1:]:
+        nxt = Node(ParallelOp(g))
+        tail.next = nxt
+        tail = nxt
+    tail.next = after
+    prev.next = first
+
+    if after is None:
+        ll.tail = tail
+
+    return tail
+
 
 class Transpiler:
 
@@ -166,6 +223,57 @@ class Transpiler:
         print(f"  Degrés des qubits physiques: {degrees}")
         print(f"  Mapping appliqué: {mapping}")
 
+        return self
+
+    def synth_1q_runs_pennylane(self, rotations: str = "ZYZ", min_run_len: int = 2) -> "Transpiler":
+        """
+        Sur chaque fil de `ParallelCircuit`, remplace tout run maximal de portes 1-qubit
+        (sans porte 2-qubit sur ce fil entre deux portes du run) par une décomposition
+        Eulerienne obtenue via PennyLane (`qml.ops.one_qubit_decomposition`).
+
+        Par défaut ``rotations="ZYZ"`` produit typiquement des ``RZ`` / ``RY`` / ``RZ`` ;
+        d'autres chaînes (ex. ``"XYX"``) sont disponibles suivant Pennylane.
+        Les portes ``RX`` / ``RY`` / ``RZ`` du projet servent à matérialiser le résultat.
+        """
+        pcirc = ParallelCircuit.from_oplist(self.circuit.ops)
+        for q in range(pcirc.nbqubits):
+            ll = pcirc.qubitCircuits[q]
+            prev = ll.head
+            curr = prev.next
+            while curr is not None:
+                g = curr.value.gate
+                if g.NQUBITS != 1:
+                    prev = curr
+                    curr = curr.next
+                    continue
+
+                run_start = curr
+                run_end = curr
+                run_len = 0
+                while curr is not None and curr.value.gate.NQUBITS == 1:
+                    run_len += 1
+                    run_end = curr
+                    curr = curr.next
+                after = curr
+
+                if run_len >= min_run_len:
+                    run_ops: list[Op] = []
+                    w = run_start
+                    while w is not after:
+                        run_ops.append(Op(w.value.gate, q))
+                        w = w.next
+                    new_gates = synthesize_1q_run_via_pennylane(
+                        run_ops, rotations=rotations
+                    )
+                    prev = _splice_parallel_1q_run(
+                        ll, prev, run_start, run_end, after, new_gates
+                    )
+                    curr = after
+                else:
+                    prev = run_end
+                    curr = after
+
+        self.circuit.ops = pcirc.to_oplist()
         return self
 
 
