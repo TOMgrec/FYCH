@@ -2,6 +2,7 @@ import os
 import csv
 import networkx as nx
 import random as rd
+import concurrent.futures
 from src.core.transpiler import Transpiler
 from src.core.circuit import Circuit
 from datetime import datetime
@@ -130,57 +131,88 @@ class BenchmarkSuite:
     # ==========================================
     # 3. MOTEUR D'EXECUTION
     # ==========================================
-    def run(self):
-        """Exécute toutes les méthodes sur tous les circuits."""
+    def run(self, n_threads: int | None = None):
+        """
+        Exécute toutes les méthodes sur tous les circuits.
+        :param n_threads: Nombre de threads à utiliser. Si None ou 1, exécution séquentielle.
+        """
         print(f"Lancement de la suite '{self.name}'...")
         print(f"- {len(self.circuits)} circuits à tester.")
         print(f"- {len(self.methods)} méthodes configurées.")
-        
-        for method_name, transpile_func in self.methods.items():
-            print(f"\n>>> Exécution de la méthode : {method_name}")
-            
-            for circ_info in self.circuits:
-                c_name = circ_info["name"]
-                category = circ_info["category"]
-                original_circuit = circ_info["circuit"]
-                
-                print(f"  -> Transpilation de {c_name} ({category})...")
-                
-                # 3.1 Métriques AVANT
-                qiskit_before = original_circuit.to_qiskit()
-                metrics_before = {m["name"]: m["metric"](qiskit_before) for m in self.metrics}
-                
-                # 3.2 Transpilation
-                try:
-                    transpiler = Transpiler(original_circuit)
-                    transpile_func(transpiler)
-                    qiskit_after = transpiler.circuit.to_qiskit()
-                    status = "SUCCESS"
-                    error_msg = ""
-                    metrics_after = {m["name"]: m["metric"](qiskit_after) for m in self.metrics}
-                    transpiled_str = str(transpiler.circuit)
-                except Exception as e:
-                    status = "FAILED"
-                    error_msg = str(e)
-                    metrics_after = {m["name"]: None for m in self.metrics}
-                    transpiled_str = "N/A"
 
-                # 3.3 Enregistrement des données de ce run
-                self.results.append({
-                    "method": method_name,
-                    "category": category,
-                    "circuit_name": c_name,
-                    "status": status,
-                    "error": error_msg,
-                    "original_circuit_str": str(original_circuit),
-                    "transpiled_circuit_str": transpiled_str,
-                    "metrics_before": metrics_before,
-                    "metrics_after": metrics_after
-                })
+        # 1. Préparer la liste de toutes les tâches à effectuer
+        tasks = []
+        for method_name, transpile_func in self.methods.items():
+            for circ_info in self.circuits:
+                tasks.append((method_name, transpile_func, circ_info))
+
+        total_tasks = len(tasks)
+
+        # 2. Exécution Séquentielle (Sans Threading)
+        if n_threads is None or n_threads <= 1:
+            print(f">>> Exécution séquentielle (1 thread)...")
+            for i, task in enumerate(tasks, 1):
+                method_name, _, circ_info = task
+                print(f"  [{i}/{total_tasks}] Transpilation de {circ_info['name']} avec {method_name}...")
+                result = self._run_single_task(*task)
+                self.results.append(result)
+
+        # 3. Exécution Parallèle (Avec Threading)
+        else:
+            print(f">>> Exécution parallèle sur {n_threads} threads...")
+            # Utilisation de ThreadPoolExecutor
+            with concurrent.futures.ThreadPoolExecutor(max_workers=n_threads) as executor:
+                # On lance toutes les tâches
+                futures = [executor.submit(self._run_single_task, *task) for task in tasks]
+
+                # On récupère les résultats dans l'ordre d'insertion pour garder des logs propres
+                for i, future in enumerate(futures, 1):
+                    # future.result() bloque jusqu'à ce que la tâche spécifique soit terminée
+                    result = future.result()
+                    self.results.append(result)
+                    print(f"  [{i}/{total_tasks}] Terminé : {result['circuit_name']} avec {result['method']}")
 
         # Une fois fini, on sauvegarde tout
         self._export_logs()
         self._export_csv()
+
+    def _run_single_task(self, method_name: str, transpile_func: Callable, circ_info: DataCircuit) -> dict:
+        """Exécute une seule tâche de transpilation (utile pour le threading)."""
+        c_name = circ_info["name"]
+        category = circ_info["category"]
+        original_circuit = circ_info["circuit"]
+
+        # 3.1 Métriques AVANT
+        qiskit_before = original_circuit.to_qiskit()
+        metrics_before = {m["name"]: m["metric"](qiskit_before) for m in self.metrics}
+
+        # 3.2 Transpilation
+        try:
+            transpiler = Transpiler(original_circuit)
+            transpile_func(transpiler)
+            qiskit_after = transpiler.circuit.to_qiskit()
+            status = "SUCCESS"
+            error_msg = ""
+            metrics_after = {m["name"]: m["metric"](qiskit_after) for m in self.metrics}
+            transpiled_str = str(transpiler.circuit)
+        except Exception as e:
+            status = "FAILED"
+            error_msg = str(e)
+            metrics_after = {m["name"]: None for m in self.metrics}
+            transpiled_str = "N/A"
+
+        # On retourne un dictionnaire de résultats au lieu de modifier self.results directement
+        return {
+            "method": method_name,
+            "category": category,
+            "circuit_name": c_name,
+            "status": status,
+            "error": error_msg,
+            "original_circuit_str": str(original_circuit),
+            "transpiled_circuit_str": transpiled_str,
+            "metrics_before": metrics_before,
+            "metrics_after": metrics_after
+        }
 
     # ==========================================
     # 4. SAUVEGARDE ET EXPORTS
