@@ -14,6 +14,7 @@ from tests.test_unitary_synth import (
     parallel_conv_after_synth_test,
     transpile_chain_after_synth_test,
 )
+from tests.swap_remap import test_hail_remap, test_iter_qmr, test_iter_parallel, test_kqmr, test_rdqmr
 
 TESTS = [
     {"name": "Décomposition", "func": decompose_test, "code": "d"},
@@ -28,6 +29,7 @@ TESTS = [
     {"name": "Réordonnancement Naïf 1", "func": reordonnancement_naif1_test, "code": "r1"},
     {"name": "HailQMR", "func": test_hail_remap, "code":"hr"},
     {"name": "KQMR", "func": test_kqmr, "code":"kqmr"},
+    {"name": "RDQMR", "func": test_rdqmr, "code":"rq"},
     {"name": "Gate.unitary vs Qiskit", "func": unitary_matrix_matches_qiskit_test, "code": "um"},
     {"name": "Pennylane roundtrip 1q (interne)", "func": pennylane_run_roundtrip_unitary_test, "code": "plrt"},
     {"name": "Synthèse 1q Pennylane (équiv. circuit)", "func": synth_1q_runs_pennylane_equiv_test, "code": "s1q"},

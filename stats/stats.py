@@ -44,7 +44,9 @@ def generate_circuit(nbqubits: int, ngates: int, gates = [H, Z, SX, CX], topo_ge
     for _ in range(ngates):
         gate = rd.choice(gates)
         k = gate.NQUBITS
-        qubits = tuple(rd.sample(range(nbqubits), k))
+        qubits = rd.sample(range(nbqubits), k)
+        rd.shuffle(qubits)
+        qubits = tuple(qubits)
         circuit.add_op(gate, *qubits)
 
     return circuit
@@ -70,7 +72,7 @@ class BenchmarkSuite:
     results: list[dict]
 
 
-    def __init__(self, name: str, metrics: List[Dict[str, Any]], mother_dir: str = "stats"):
+    def __init__(self, name: str, metrics: List[Dict[str, Any]], mother_dir: str = "results"):
         """
         Initialise la suite de benchmark.
         :param name: Nom de la campagne de test.

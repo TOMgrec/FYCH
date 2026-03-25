@@ -195,7 +195,7 @@ class ParallelCircuit:
             qline.tail.next = ne.next
 
     @staticmethod
-    def extract_sub_circuit(start: 'IterParallel', extract_qubits: list[int]) -> tuple['ParallelCircuit', tuple['IterParallel', 'IterParallel']]:
+    def extract_sub_circuit(start: 'IterParallel', extract_qubits: list[int] | None = None) -> tuple['ParallelCircuit', tuple['IterParallel', 'IterParallel']]:
         """Extrait un sous-circuit depuis `start` sur les qubits de `extract_qubits`.
 
         Args:
@@ -207,6 +207,9 @@ class ParallelCircuit:
             start_iter (IterParallel): L'itérateur de départ de l'extraction (`== start`).
             end_iter (IterParallel): L'itérateur de fin de l'extraction.
         """
+
+        if extract_qubits is None:
+            extract_qubits = list(range(start.nbqubits))
 
         class Extractor(NaifLayerOrderer):
             pcirc: ParallelCircuit = None
@@ -224,6 +227,12 @@ class ParallelCircuit:
         while iterator.get_next(extract_qubits):
             pass
         return extr.pcirc, (start, iterator)
+
+    def __str__(self):
+        import networkx as nx
+        circuit = Circuit(self.nbqubits, nx.Graph())
+        circuit.ops = self.to_oplist()
+        return circuit.__str__()
 
 
 

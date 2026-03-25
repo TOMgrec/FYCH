@@ -66,19 +66,22 @@ class IterQMR(ABC):
         # Remapper le q2searcher
         self.iter_parallel.head_iter = [self.iter_parallel.head_iter[self.in_map.inv().transform(i)] for i in range(self.nbqubits)]
 
-    def rout(self):
+    def rout(self) -> int:
         # Note technique : on inverse des maintenant parce que pour retablir un SWAP
         # il faut composer par une transposition mais DEVANT (ie oppose de add_swap)
         # donc en inversant en mettant a la fin on fait les deux d'un coup
+        swap_count = 0
         self.out_map = self.in_map.inv()
         while len(self.iter_parallel.explore_for_2q()) != 0:
             c_q2searcher = self.iter_parallel.copy()
             swaps, pgates = self.calc_swaps(c_q2searcher)
             for swap in swaps:
                 self.insert_swap(*swap)
+                swap_count += 1
             for pgate in pgates:
                 self.iter_parallel.forward(Op(CX, *pgate))
                 self.iter_parallel.explore_for_2q() # enable for multiline qubit passing
+        return swap_count
 
     def get_circuit(self):
         res = Circuit(self.nbqubits, self.topo)
@@ -124,7 +127,7 @@ class NextKQMR(IterQMR):
         if k==0:
             return [],[], 0
         w_gate = iter_parallel.get_next()
-        if w_gate==None:
+        if w_gate is None:
             return [],[], 0
         paths = nx.all_shortest_paths(self.topo, perm[w_gate.qubits[0]], perm[w_gate.qubits[1]])
         explored_edges = {}
@@ -145,9 +148,7 @@ class NextKQMR(IterQMR):
 
 
     def calc_swaps(self, iter_parallel: IterParallel) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
-        layered_gates = [(g.qubits[0], g.qubits[1]) for g in iter_parallel.get_layer()]
         fus_edge, gates, _ = self.rec_search(iter_parallel, self.K, Mapping(n=self.nbqubits))
-        #lay_res = [(e,g) for e,g in zip(fus_edge, gates) if g in layered_gates]
         lay_res = [(fus_edge[0], gates[0])]
         swaps = []
         for e,g in lay_res:
