@@ -13,6 +13,8 @@ class ParallelOp:
     def __init__(self, gate: Gate) -> None:
         self.gate: Gate = gate
         self.first: bool = False
+        # Indice du fil par rapport à ``op.qubits`` (0..NQUBITS-1) pour recoller les lignes
+        # self.wire_ix: int = 0
         self.id:int = ParallelOp._count
         ParallelOp._count += 1
     
@@ -26,7 +28,22 @@ class ParallelOp:
             p2 = ParallelOp(gate)
             p1.first = True
             p2.first = False
+            # p1.wire_ix = 0
+            # p2.wire_ix = 1
             return [p1, p2]
+        # elif gate.NQUBITS == 3:              # les portes à 3 qubits ne sont pas considérées ici mais au cas où on voudrait changer ça plus tard
+        #     p1 = ParallelOp(gate)
+        #     ParallelOp._count -= 1
+        #     p2 = ParallelOp(gate)
+        #     ParallelOp._count -= 1
+        #     p3 = ParallelOp(gate)
+        #     p1.first = True
+        #     p2.first = False
+        #     p3.first = False
+        #     p1.wire_ix = 0
+        #     p2.wire_ix = 1
+        #     p3.wire_ix = 2
+        #     return [p1, p2, p3]
         else:
             raise ValueError(f"Gate {gate} not supported")
         
@@ -61,7 +78,10 @@ class DummyGate(Gate):
     
     def to_qiskit(self, qubits, circuit):
         raise NotImplementedError("Dummy class")
-    
+
+    def unitary_matrix(self):
+        raise NotImplementedError("DummyGate: pas de matrice unitaire")
+
 
 
 
@@ -175,7 +195,7 @@ class ParallelCircuit:
             qline.tail.next = ne.next
 
     @staticmethod
-    def extract_sub_circuit(start: 'IterParallel', extract_qubits: list[int]) -> tuple['ParallelCircuit', tuple['IterParallel', 'IterParallel']]:
+    def extract_sub_circuit(start: 'IterParallel', extract_qubits: list[int] | None = None) -> tuple['ParallelCircuit', tuple['IterParallel', 'IterParallel']]:
         """Extrait un sous-circuit depuis `start` sur les qubits de `extract_qubits`.
 
         Args:
@@ -187,6 +207,9 @@ class ParallelCircuit:
             start_iter (IterParallel): L'itérateur de départ de l'extraction (`== start`).
             end_iter (IterParallel): L'itérateur de fin de l'extraction.
         """
+
+        if extract_qubits is None:
+            extract_qubits = list(range(start.nbqubits))
 
         class Extractor(NaifLayerOrderer):
             pcirc: ParallelCircuit = None
@@ -204,6 +227,12 @@ class ParallelCircuit:
         while iterator.get_next(extract_qubits):
             pass
         return extr.pcirc, (start, iterator)
+
+    def __str__(self):
+        import networkx as nx
+        circuit = Circuit(self.nbqubits, nx.Graph())
+        circuit.ops = self.to_oplist()
+        return circuit.__str__()
 
 
 
@@ -326,7 +355,7 @@ class IterParallel:
         return self._calc_layer()
 
     def explore_for_2q(self, selected_qubits: Iterable[int] | None = None) -> list[Op]:
-        """Explore le circuit parallélisé jusqu'à ce qu'il n'y est plus que des portes à 2 qubits devant.
+        """Explore le circuit parallélisé jusqu'à ce qu'il n'y ait plus que des portes à 2 qubits devant.
 
         Returns:
             list[Op]: Les portes à deux qubits pouvant être éxécutés.

@@ -1,7 +1,8 @@
 from curses.ascii import SI
 from datetime import date
 from typing import Callable
-from src.remapping.swap import SimpleQMR, TimeOrderer
+from src.core.parallel_circuit import NaifLayerOrderer
+from src.remapping.swap import NextKQMR, SimpleQMR, TimeOrderer
 from src.core.circuit import Circuit
 from src.core.transpiler import Transpiler
 from src.remapping.hail import HailQMR, hail_mapping, Mapping
@@ -61,6 +62,8 @@ NAME = "simple"
 nq = 10
 ng = 50
 
+topo = "lin"
+
 CIRCUITS = [
     {
         "code": f"{i}",
@@ -77,7 +80,7 @@ N = len(CIRCUITS)
 
 
 # Crée un fichier de log
-with open(f"stats/FYCH/{NAME}_q{nq}_g{ng}_N{N}({date.today().strftime('%Y-%m-%d_%H-%M')}).log", "w") as log_file:
+with open(f"stats/FYCH/{NAME}_q{nq}_g{ng}_N{N}_{topo}({date.today().strftime('%Y-%m-%d_%H-%M')}).log", "w") as log_file:
 
     before = {}
     after = {}
@@ -92,7 +95,7 @@ with open(f"stats/FYCH/{NAME}_q{nq}_g{ng}_N{N}({date.today().strftime('%Y-%m-%d_
 
         ### Transpilation ###
         transpile = Transpiler(c_circuit)
-        transpile.qubit_mapping_routing(hail_mapping, SimpleQMR, TimeOrderer)
+        transpile.qubit_mapping_routing(hail_mapping, NextKQMR, NaifLayerOrderer)
         #####################
 
 
