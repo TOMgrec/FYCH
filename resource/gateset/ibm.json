@@ -117,6 +117,24 @@
                 }
             ]
         },
+        "RX": {
+            "decomposition": [
+                {
+                    "gate": "U",
+                    "qubits": [0],
+                    "params": ["theta", -1.5707963267948966, 1.5707963267948966]
+                }
+            ]
+        },
+        "RY": {
+            "decomposition": [
+                {
+                    "gate": "U",
+                    "qubits": [0],
+                    "params": ["theta", 0, 0]
+                }
+            ]
+        },
         "U": {
             "decomposition": [
                     {

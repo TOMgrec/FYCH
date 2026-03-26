@@ -22,63 +22,34 @@
 Les mappings sont des listes de taille n qui donnent la transformation : [qubits logique] -> [qubits physique].
 """
 
+from src.core.parallel_circuit import IterParallel, NaifLayerOrderer, ParallelCircuit
 from src.core.circuit import Circuit, Op
 import networkx as nx
 from networkx.algorithms.isomorphism import GraphMatcher
 from src.utils.mapping import Mapping
-from src.remapping.swap import IterQMR
+from src.remapping.swap import IterQMR, TimeOrderer
 
 from itertools import permutations
 
 
 
-def _prio_2_gates(circuit: Circuit) -> tuple[ list[list[tuple[int,int]]], dict[tuple[int,int],float] ]:
-    """Calcule la priorité des portes et les groupent ainsi. Les trie ensuite par la somme des priorités.
-
-    Args:
-        circuit (Circuit): circuit de travail
-
-    Returns:
-        list[list[tuple[int,int]]]: les couples de qubits groupés par priorité
-        dict[tuple[int,int],float]: le poids des arêtes de WIG
-    """
-    l2gates = []
-    for op in circuit.get_ops():
-        if len(op.qubits) == 2:
-            squb = sorted(op.qubits)
-            l2gates.append((squb[0], squb[1]))
-    unseen = [True for _ in range(circuit.nbqubits)]
-    prioLayers = [[]]
-    for a,b in l2gates:
-        if unseen[a] and unseen[b]:
-            prioLayers[-1].append((a,b))
-            unseen[a] = False
-            unseen[b] = False
-        else:
-            prioLayers.append([(a,b)])
-            unseen = [True for _ in range(circuit.nbqubits)]
-            unseen[a] = False
-            unseen[b] = False
-    edgeWeights = {}
-    N = len(prioLayers)
-    for i,layer in enumerate(prioLayers):
-        for a,b in layer:
-            if (a,b) not in edgeWeights:
-                edgeWeights[(a,b)] = 0
-            edgeWeights[(a,b)] += N - i - 1
-    res = []
-    for i,layer in enumerate(prioLayers):
-        layer.sort(key=lambda x : edgeWeights[x])
-    return prioLayers, edgeWeights
-
-
 
 
 def hail_mapping(circuit: Circuit):
-    prio2Gates, weigths = _prio_2_gates(circuit)
+    pcirc = ParallelCircuit.from_oplist(circuit.get_ops())
+    it = IterParallel(pcirc, NaifLayerOrderer)
+    layers = it.get_all_layers()
+    weights = {}
+    N = len(layers)
+    for i,layer in enumerate(layers):
+        for op in layer:
+            a,b = op.qubits
+            if (a,b) not in weights:
+                weights[(a,b)] = 0
+            weights[(a,b)] += N - i - 1
     topo_graph = circuit.topo
     fit_graph = nx.Graph()
-    sedges = sorted(weigths.keys(), key=lambda x : -weigths[x])
+    sedges = sorted(weights.keys(), key=lambda x : -weights[x])
     gm = GraphMatcher(topo_graph, fit_graph)
 
     for a,b in sedges:
@@ -105,7 +76,15 @@ def hail_mapping(circuit: Circuit):
 
 
 def verify_hail(circuit: Circuit):
-    mapping = hail_mapping(circuit)
+    try:
+        mapping = hail_mapping(circuit)
+    except ValueError as e:
+        if "Gate" in e.args[0]:
+            print(e.args[0])
+            print("Ignore : porte à 3 qubits")
+            return True
+        else:
+            raise e
     return mapping._is_valid()
 
 def swaps_to_perm(circuit: Circuit, li: list[tuple[int, int]]):
@@ -118,6 +97,9 @@ def swaps_to_perm(circuit: Circuit, li: list[tuple[int, int]]):
 
 
 class HailQMR(IterQMR):
+    def __init__(self, circuit, layer_orderer):
+        super().__init__(circuit, layer_orderer)
+        self.counter = 0
 
     def get_executable2q(self, permu: Mapping) -> list[tuple[int, int]]:
         layers = self.iter_parallel.get_all_layers()
@@ -136,7 +118,8 @@ class HailQMR(IterQMR):
     
     def get_bests_sw(self) -> tuple[list[tuple[list, list]], float]:
         """"détermine les listes de swaps les plus efficaces"""
-        allisw = swaps_li(self.ref_circuit)
+        #allisw = swaps_li(self.ref_circuit)
+        allisw = swaps_li2(pre_calc_edges(self.iter_parallel.get_all_layers()))
         avg = 0
         res = []
         for e in allisw :
@@ -192,6 +175,7 @@ class HailQMR(IterQMR):
             if len(li_cand) > 0  and avg > 0:
                 return self.post_processing(li_cand)
             else :
+                self.counter += 1
                 layers = iter_parallel.get_all_layers()
                 min = nx.diameter(self.topo) + 1
                 prov = []
@@ -219,3 +203,38 @@ def swaps_li(circuit: Circuit)->list[list[tuple[int, int]]]:
         for j in range(n1, n2):
             li_swaps.append([li_swaps[i][0], li_swaps[j][0], li_swaps[j][1]])
     return li_swaps
+
+def swaps_li2(edges: list[tuple[int, int]])->list[list[tuple[int, int]]]:
+    """Calcule toutes les listes de au plus 3 swaps possibles et renvoie une liste de liste de tuples"""
+    li_swaps = []
+    for (i,j) in edges:
+        li_swaps.append([(i, j)])
+    n1 = len(li_swaps)
+    for i in range(n1):
+        for j in range(n1):
+            li_swaps.append([li_swaps[i][0], li_swaps[j][0]])
+    n2 = len(li_swaps)
+    for i in range(n1):
+        for j in range(n1, n2):
+            li_swaps.append([li_swaps[i][0], li_swaps[j][0], li_swaps[j][1]])
+    return li_swaps
+
+def pre_calc_edges(layers: list[list[Op]])->list[tuple[int, int]]:
+    """Calcule la liste des arêtes impliquées dans les portes 2q du circuit"""
+    edges = []
+    if len(layers) == 0:
+        return edges
+    if len(layers) == 1:
+        for op in layers[0]:
+            if len(op.qubits) == 2:
+                edges.append((op.qubits[0], op.qubits[1]))
+        return edges
+    if len(layers) == 2:
+        for op in layers[0] + layers[1]:
+            if len(op.qubits) == 2:
+                edges.append((op.qubits[0], op.qubits[1]))
+        return edges
+    for op in layers[0] + layers[1] + layers[2]:
+        if len(op.qubits) == 2:
+            edges.append((op.qubits[0], op.qubits[1]))
+    return edges

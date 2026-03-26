@@ -2,6 +2,7 @@ import os
 import csv
 import networkx as nx
 import random as rd
+import concurrent.futures
 from src.core.transpiler import Transpiler
 from src.core.circuit import Circuit
 from datetime import datetime
@@ -44,7 +45,9 @@ def generate_circuit(nbqubits: int, ngates: int, gates = [H, Z, SX, CX], topo_ge
     for _ in range(ngates):
         gate = rd.choice(gates)
         k = gate.NQUBITS
-        qubits = tuple(rd.sample(range(nbqubits), k))
+        qubits = rd.sample(range(nbqubits), k)
+        rd.shuffle(qubits)
+        qubits = tuple(qubits)
         circuit.add_op(gate, *qubits)
 
     return circuit
@@ -61,6 +64,7 @@ class DataCircuit(TypedDict):
 class BenchmarkSuite:
 
     name: str
+    mother_dir: str
     output_dir: str
     metrics: list[dict[str, Any]]
 
@@ -69,7 +73,7 @@ class BenchmarkSuite:
     results: list[dict]
 
 
-    def __init__(self, name: str, metrics: List[Dict[str, Any]], output_dir: str = "stats"):
+    def __init__(self, name: str, metrics: List[Dict[str, Any]], mother_dir: str = "results"):
         """
         Initialise la suite de benchmark.
         :param name: Nom de la campagne de test.
@@ -77,7 +81,7 @@ class BenchmarkSuite:
         :param output_dir: Dossier de destination des résultats.
         """
         self.name = name
-        self.output_dir = output_dir
+        self.mother_dir = mother_dir
         self.metrics = metrics
         
         self.circuits = []  # Liste de dictionnaires contenant les infos du circuit
@@ -86,8 +90,9 @@ class BenchmarkSuite:
         self.results = []   # Stockage brut des résultats
         
         # Création du dossier si inexistant
-        os.makedirs(self.output_dir, exist_ok=True)
         self.timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
+        self.output_dir = os.path.join(self.mother_dir, f"{self.name}_{self.timestamp}")
+        os.makedirs(self.output_dir, exist_ok=True)
 
     # ==========================================
     # 1. CUSTOMISATION DES CIRCUITS
@@ -126,64 +131,95 @@ class BenchmarkSuite:
     # ==========================================
     # 3. MOTEUR D'EXECUTION
     # ==========================================
-    def run(self):
-        """Exécute toutes les méthodes sur tous les circuits."""
+    def run(self, n_threads: int | None = None):
+        """
+        Exécute toutes les méthodes sur tous les circuits.
+        :param n_threads: Nombre de threads à utiliser. Si None ou 1, exécution séquentielle.
+        """
         print(f"Lancement de la suite '{self.name}'...")
         print(f"- {len(self.circuits)} circuits à tester.")
         print(f"- {len(self.methods)} méthodes configurées.")
-        
-        for method_name, transpile_func in self.methods.items():
-            print(f"\n>>> Exécution de la méthode : {method_name}")
-            
-            for circ_info in self.circuits:
-                c_name = circ_info["name"]
-                category = circ_info["category"]
-                original_circuit = circ_info["circuit"]
-                
-                print(f"  -> Transpilation de {c_name} ({category})...")
-                
-                # 3.1 Métriques AVANT
-                qiskit_before = original_circuit.to_qiskit()
-                metrics_before = {m["name"]: m["metric"](qiskit_before) for m in self.metrics}
-                
-                # 3.2 Transpilation
-                try:
-                    transpiler = Transpiler(original_circuit)
-                    transpile_func(transpiler)
-                    qiskit_after = transpiler.circuit.to_qiskit()
-                    status = "SUCCESS"
-                    error_msg = ""
-                    metrics_after = {m["name"]: m["metric"](qiskit_after) for m in self.metrics}
-                    transpiled_str = str(transpiler.circuit)
-                except Exception as e:
-                    status = "FAILED"
-                    error_msg = str(e)
-                    metrics_after = {m["name"]: None for m in self.metrics}
-                    transpiled_str = "N/A"
 
-                # 3.3 Enregistrement des données de ce run
-                self.results.append({
-                    "method": method_name,
-                    "category": category,
-                    "circuit_name": c_name,
-                    "status": status,
-                    "error": error_msg,
-                    "original_circuit_str": str(original_circuit),
-                    "transpiled_circuit_str": transpiled_str,
-                    "metrics_before": metrics_before,
-                    "metrics_after": metrics_after
-                })
+        # 1. Préparer la liste de toutes les tâches à effectuer
+        tasks = []
+        for method_name, transpile_func in self.methods.items():
+            for circ_info in self.circuits:
+                tasks.append((method_name, transpile_func, circ_info))
+
+        total_tasks = len(tasks)
+
+        # 2. Exécution Séquentielle (Sans Threading)
+        if n_threads is None or n_threads <= 1:
+            print(f">>> Exécution séquentielle (1 thread)...")
+            for i, task in enumerate(tasks, 1):
+                method_name, _, circ_info = task
+                print(f"  [{i}/{total_tasks}] Transpilation de {circ_info['name']} avec {method_name}...")
+                result = self._run_single_task(*task)
+                self.results.append(result)
+
+        # 3. Exécution Parallèle (Avec Threading)
+        else:
+            print(f">>> Exécution parallèle sur {n_threads} threads...")
+            # Utilisation de ThreadPoolExecutor
+            with concurrent.futures.ThreadPoolExecutor(max_workers=n_threads) as executor:
+                # On lance toutes les tâches
+                futures = [executor.submit(self._run_single_task, *task) for task in tasks]
+
+                # On récupère les résultats dans l'ordre d'insertion pour garder des logs propres
+                for i, future in enumerate(futures, 1):
+                    # future.result() bloque jusqu'à ce que la tâche spécifique soit terminée
+                    result = future.result()
+                    self.results.append(result)
+                    print(f"  [{i}/{total_tasks}] Terminé : {result['circuit_name']} avec {result['method']}")
 
         # Une fois fini, on sauvegarde tout
         self._export_logs()
         self._export_csv()
+
+    def _run_single_task(self, method_name: str, transpile_func: Callable, circ_info: DataCircuit) -> dict:
+        """Exécute une seule tâche de transpilation (utile pour le threading)."""
+        c_name = circ_info["name"]
+        category = circ_info["category"]
+        original_circuit = circ_info["circuit"]
+
+        # 3.1 Métriques AVANT
+        qiskit_before = original_circuit.to_qiskit()
+        metrics_before = {m["name"]: m["metric"](qiskit_before) for m in self.metrics}
+
+        # 3.2 Transpilation
+        try:
+            transpiler = Transpiler(original_circuit)
+            transpile_func(transpiler)
+            qiskit_after = transpiler.circuit.to_qiskit()
+            status = "SUCCESS"
+            error_msg = ""
+            metrics_after = {m["name"]: m["metric"](qiskit_after) for m in self.metrics}
+            transpiled_str = str(transpiler.circuit)
+        except Exception as e:
+            status = "FAILED"
+            error_msg = str(e)
+            metrics_after = {m["name"]: None for m in self.metrics}
+            transpiled_str = "N/A"
+
+        # On retourne un dictionnaire de résultats au lieu de modifier self.results directement
+        return {
+            "method": method_name,
+            "category": category,
+            "circuit_name": c_name,
+            "status": status,
+            "error": error_msg,
+            "original_circuit_str": str(original_circuit),
+            "transpiled_circuit_str": transpiled_str,
+            "metrics_before": metrics_before,
+            "metrics_after": metrics_after
+        }
 
     # ==========================================
     # 4. SAUVEGARDE ET EXPORTS
     # ==========================================
     def _export_logs(self):
         """Génère le fichier texte détaillé (équivalent à ton code actuel)."""
-        log_path = os.path.join(self.output_dir, f"{self.name}_{self.timestamp}.log")
+        log_path = os.path.join(self.output_dir, f"circuits.log")
         with open(log_path, "w") as f:
             f.write(f"=== BENCHMARK SUITE : {self.name} ===\n")
             f.write(f"Date : {self.timestamp}\n\n")
@@ -207,15 +243,12 @@ class BenchmarkSuite:
 
     def _export_csv(self):
         """Génère les fichiers CSV (Résultats bruts, Bilan Catégorie, Bilan Global)."""
-        base_name = os.path.join(self.output_dir, f"{self.name}_{self.timestamp}")
-        
         # --- 1. CSV RAW (Tous les résultats) ---
         metric_names = [m["name"] for m in self.metrics]
         headers = ["Method", "Category", "Circuit", "Status"] 
         headers += [f"{m}_before" for m in metric_names] + [f"{m}_after" for m in metric_names]
         
-        raw_path = f"{base_name}_raw.csv"
-        log_path = f"{base_name}_log.txt"
+        raw_path = os.path.join(self.output_dir, f"raw.csv")
         with open(raw_path, "w", newline='') as f:
             writer = csv.writer(f)
             writer.writerow(headers)
@@ -253,7 +286,7 @@ class BenchmarkSuite:
                 stats[meth]["global"][f"{m}_before"] += r['metrics_before'][m]
                 stats[meth]["global"][f"{m}_after"] += r['metrics_after'][m]
 
-        summary_path = f"{base_name}_summary.csv"
+        summary_path = os.path.join(self.output_dir, "summary.csv")
         with open(summary_path, "w", newline='') as f:
             writer = csv.writer(f)
             writer.writerow(["Method", "Scope (Category or Global)", "Count"] + 
@@ -269,10 +302,13 @@ class BenchmarkSuite:
                     row += [data[f"{m}_after"]/count for m in metric_names]
                     writer.writerow(row)
                     
-        print(f"\nSauvegarde terminée dans {self.output_dir}/ :")
-        print(f"- Logs   : {log_path}")
+        print(f"\nSauvegarde terminée dans {self.mother_dir}/ :")
         print(f"- Raw    : {raw_path}")
         print(f"- Bilans : {summary_path}")
+
+
+
+# --- Exemples d'utilisation --- #
 
 # 1. Définir des "wrappers" pour tes méthodes de transpilation
 def method_hail_naif(t: Transpiler):
@@ -283,7 +319,7 @@ def method_hail_time(t: Transpiler):
 
 if __name__ == "__main__":
     # 2. Initialiser la suite
-    suite = BenchmarkSuite(name="Test_Routing", metrics=METRICS[:-1])
+    suite = BenchmarkSuite(name="Example_old", metrics=METRICS[:-1])
 
     # 3. Ajouter les méthodes à comparer
     suite.add_method("Hail_NextK_Naif", method_hail_naif)
@@ -293,13 +329,13 @@ if __name__ == "__main__":
     # - Catégorie 1 : Petits circuits linéaires
     suite.add_random_circuits(
         category="10Q_Linear", n=50, nbqubits=10, ngates=50, 
-        topo_gen=gen_topo_lin, gates=[H, Z, SX, CX]
+        topo_gen=gen_topo_lin, gates=[CX]
     )
 
     # - Catégorie 2 : Gros circuits circulaires
     suite.add_random_circuits(
         category="20Q_Ring", n=20, nbqubits=20, ngates=100, 
-        topo_gen=gen_topo_ring, gates=[H, Z, SX, CX]
+        topo_gen=gen_topo_ring, gates=[CX]
     )
 
     # - Catégorie 3 : Liste prédéfinie (les tiens)

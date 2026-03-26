@@ -107,6 +107,12 @@ class Gate(ABC):
         else:
             raise NotImplementedError(f"Base {base} non supportée")
 
+    def unitary_matrix(self) -> np.ndarray:
+        """Matrice unitaire de la porte, cohérente avec ``to_qiskit`` (convention Qiskit)."""
+        raise NotImplementedError(
+            f"{type(self).__name__}.unitary_matrix() n'est pas implémentée"
+        )
+
 
 ## Différentes portes quantiques
 
@@ -135,7 +141,11 @@ class H(Gate):
     
     def to_qiskit(self, qubits, circuit):
         circuit.h(qubits[0])
-    
+
+    def unitary_matrix(self) -> np.ndarray:
+        s2 = np.sqrt(2)
+        return np.array([[1, 1], [1, -1]], dtype=complex) / s2
+
 
 class X(Gate):
 
@@ -159,8 +169,11 @@ class X(Gate):
 
     def to_qiskit(self, qubits, circuit):
         circuit.x(qubits[0])
-    
-    
+
+    def unitary_matrix(self) -> np.ndarray:
+        return np.array([[0, 1], [1, 0]], dtype=complex)
+
+
 class SX(Gate):
 
     NQUBITS = 1
@@ -183,6 +196,12 @@ class SX(Gate):
     
     def to_qiskit(self, qubits, circuit):
         circuit.sx(qubits[0])
+
+    def unitary_matrix(self):
+        return 0.5 * np.array([
+            [1+1j, 1-1j],
+            [1-1j, 1+1j]
+        ], dtype=complex)
 
 
 class Y(Gate):
@@ -208,6 +227,9 @@ class Y(Gate):
     def to_qiskit(self, qubits, circuit):
         circuit.y(qubits[0])
 
+    def unitary_matrix(self) -> np.ndarray:
+        return np.array([[0, -1j], [1j, 0]], dtype=complex)
+
 
 class Z(Gate):
 
@@ -231,6 +253,9 @@ class Z(Gate):
 
     def to_qiskit(self, qubits, circuit):
         circuit.z(qubits[0])
+
+    def unitary_matrix(self) -> np.ndarray:
+        return np.array([[1, 0], [0, -1]], dtype=complex)
 
 
 class T(Gate):
@@ -256,6 +281,9 @@ class T(Gate):
     def to_qiskit(self, qubits, circuit):
         circuit.t(qubits[0])
 
+    def unitary_matrix(self) -> np.ndarray:
+        return np.array([[1, 0], [0, np.exp(1j * np.pi / 4)]], dtype=complex)
+
 
 class S(Gate):
 
@@ -279,7 +307,10 @@ class S(Gate):
 
     def to_qiskit(self, qubits, circuit):
         circuit.s(qubits[0])
-    
+
+    def unitary_matrix(self) -> np.ndarray:
+        return np.array([[1, 0], [0, 1j]], dtype=complex)
+
 
 class RZ(Gate):
     
@@ -304,10 +335,84 @@ class RZ(Gate):
     
     def to_qiskit(self, qubits, circuit):
         circuit.rz(self.theta, qubits[0])
-    
+
+    def unitary_matrix(self) -> np.ndarray:
+        t = float(self.theta)
+        return np.array(
+            [[np.exp(-1j * t / 2), 0], [0, np.exp(1j * t / 2)]], dtype=complex
+        )
+
     def ibm_decompose(self, qubits):
         from src.core.operation import Op, OpList
         return OpList(max(qubits)+1, Op(self, qubits[0]))
+
+
+class RX(Gate):
+
+    NQUBITS = 1
+    GEN_NAME = "RX"
+
+    def __init__(self, theta):
+        self.theta = theta
+        self.NAME = f"RX({self.theta})"
+
+    def __str__(self):
+        return self.NAME
+
+    def is_clifford(self):
+        return False
+
+    def is_pauli(self):
+        return False
+
+    def nbqubits(self):
+        return self.NQUBITS
+
+    def to_qiskit(self, qubits, circuit):
+        circuit.rx(self.theta, qubits[0])
+
+    def unitary_matrix(self) -> np.ndarray:
+        t = float(self.theta)
+        c, s = np.cos(t / 2), np.sin(t / 2)
+        return np.array([[c, -1j * s], [-1j * s, c]], dtype=complex)
+
+    def ibm_decompose(self, qubits):
+        from src.core.operation import Op, OpList
+        return decompose_gate_from_json(self, qubits, IBM_JSON)
+
+
+class RY(Gate):
+
+    NQUBITS = 1
+    GEN_NAME = "RY"
+
+    def __init__(self, theta):
+        self.theta = theta
+        self.NAME = f"RY({self.theta})"
+
+    def __str__(self):
+        return self.NAME
+
+    def is_clifford(self):
+        return False
+
+    def is_pauli(self):
+        return False
+
+    def nbqubits(self):
+        return self.NQUBITS
+
+    def to_qiskit(self, qubits, circuit):
+        circuit.ry(self.theta, qubits[0])
+
+    def unitary_matrix(self) -> np.ndarray:
+        t = float(self.theta)
+        c, s = np.cos(t / 2), np.sin(t / 2)
+        return np.array([[c, -s], [s, c]], dtype=complex)
+
+    def ibm_decompose(self, qubits):
+        from src.core.operation import Op, OpList
+        return decompose_gate_from_json(self, qubits, IBM_JSON)
 
 
 class U(Gate):
@@ -335,13 +440,16 @@ class U(Gate):
     
     def to_qiskit(self, qubits, circuit):
         circuit.u(self.theta, self.phi, self.lam, qubits[0])
-    
+
     def matrix(self):
         t, p, l = self.theta, self.phi, self.lam
         return np.array([
             [np.cos(t/2), -np.exp(1j*l)*np.sin(t/2)],
             [np.exp(1j*p)*np.sin(t/2), np.exp(1j*(p+l))*np.cos(t/2)]
         ])
+
+    def unitary_matrix(self) -> np.ndarray:
+        return self.matrix()
 
 
 # Portes à 2 qubits
@@ -368,8 +476,17 @@ class CX(Gate):
     
     def to_qiskit(self, qubits, circuit):
         circuit.cx(qubits[0], qubits[1])
-    
-    
+
+    def unitary_matrix(self) -> np.ndarray:
+        # Matrice CX(control=0, target=1) en convention Little-Endian (Qiskit) !!!
+        return np.array([
+            [1, 0, 0, 0],
+            [0, 0, 0, 1],
+            [0, 0, 1, 0],
+            [0, 1, 0, 0]
+        ], dtype=complex)
+
+
 class SWAP(Gate):
     NQUBITS = 2
     NAME = GEN_NAME = "SWAP"
@@ -392,6 +509,17 @@ class SWAP(Gate):
     def to_qiskit(self, qubits, circuit):
         circuit.swap(qubits[0], qubits[1])
 
+    def unitary_matrix(self) -> np.ndarray:
+        # Base computational order: |00>, |01>, |10>, |11>
+        return np.array(
+            [
+                [1, 0, 0, 0],
+                [0, 0, 1, 0],
+                [0, 1, 0, 0],
+                [0, 0, 0, 1],
+            ],
+            dtype=complex,
+        )
 
 
 # Portes à n>=3 qubits
@@ -419,7 +547,16 @@ class CCX(Gate):
     
     def to_qiskit(self, qubits, circuit):
         circuit.ccx(qubits[0], qubits[1], qubits[2])
-    
+
+    def unitary_matrix(self) -> np.ndarray:
+        # Matrice Toffoli (CCX) Convention Qiskit : ctrl=0, ctrl=1, target=2
+        # On permute les lignes/colonnes 3 (011) et 7 (111)
+        res = np.eye(8, dtype=complex)
+        res[3, 3] = 0
+        res[7, 7] = 0
+        res[3, 7] = 1
+        res[7, 3] = 1
+        return res
 
 
 GATE_LOOKUP = {
@@ -430,6 +567,8 @@ GATE_LOOKUP = {
     "Z": Z,
     "T": T,
     "RZ": RZ,
+    "RX": RX,
+    "RY": RY,
     "U" : U,
     "CX": CX,
     "SWAP": SWAP,

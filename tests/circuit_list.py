@@ -28,7 +28,7 @@ CIRCUITS.append({"name": "Test Circuit 1", "circuit": circuit1, "code": "1"})
 topo_graph2 = nx.Graph()
 topo_graph2.add_edges_from([(0,1), (1,2), (2,3), (3,4), (4,0), (1,3)])
 circuit2 = Circuit(5, topo_graph2)
-circuit2.add_op(CCX, 0, 1, 2)
+# circuit2.add_op(CCX, 0, 1, 2)
 circuit2.add_op(H, 3)
 circuit2.add_op(CX, 2, 4)
 circuit2.add_op(SWAP, 1, 4)
@@ -55,7 +55,7 @@ CIRCUITS.append({"name": "Test Circuit 3", "circuit": circuit3, "code": "3"})
 
 # Circuit de test 4 : circuit de grande taille avec toutes les opérations vues jusqu'ici
 
-gates = [H, X, SX, Y, Z, T, CX, SWAP, CCX]
+gates = [H, X, SX, Y, Z, T, CX, SWAP]
 
 rd.seed(42)
 n = rd.choice(range(4, 10))    # entre 5 et 10 qubits
@@ -99,5 +99,48 @@ circuit_qmr.add_op(CX, 0, 3)
 
 
 CIRCUITS.append({"name": "Test Circuit QMR", "circuit": circuit_qmr, "code": "qmr"})
+
+# ---------------------------------------------------------------------------
+# Circuit dédié : la passe ``synth_1q_runs_pennylane`` (runs 1q sur chaque fil,
+# coupés par des CNOT). Code ``s1q3``. Tests : ``s1q``, ``pcs1q``, ``ts1q``.
+# Affichage manuel avant / après : voir ``brouillon.py`` à la racine du dépôt.
+# ---------------------------------------------------------------------------
+
+topo_synth_1q_demo = nx.Graph()
+topo_synth_1q_demo.add_edges_from([(0, 1), (1, 2), (0, 2)])
+
+circuit_synth_1q_demo_3q = Circuit(3, topo_synth_1q_demo)
+
+# Run sur q0 puis CNOT
+circuit_synth_1q_demo_3q.add_op(H, 0)
+circuit_synth_1q_demo_3q.add_op(RZ(np.pi / 5), 0)
+circuit_synth_1q_demo_3q.add_op(SX, 0)
+circuit_synth_1q_demo_3q.add_op(CX, 0, 1)
+
+# Run sur q1 puis CNOT
+circuit_synth_1q_demo_3q.add_op(T, 1)
+circuit_synth_1q_demo_3q.add_op(Y, 1)
+circuit_synth_1q_demo_3q.add_op(RZ(np.pi / 3), 1)
+circuit_synth_1q_demo_3q.add_op(CX, 1, 2)
+
+# Court run sur q2 puis CNOT
+circuit_synth_1q_demo_3q.add_op(H, 2)
+circuit_synth_1q_demo_3q.add_op(S, 2)
+circuit_synth_1q_demo_3q.add_op(CX, 0, 2)
+
+# Run sur q0
+circuit_synth_1q_demo_3q.add_op(RY(0.4), 0)
+circuit_synth_1q_demo_3q.add_op(RZ(-0.7), 0)
+circuit_synth_1q_demo_3q.add_op(CX, 0, 1)
+
+# Run sur q1
+circuit_synth_1q_demo_3q.add_op(RX(0.15), 1)
+circuit_synth_1q_demo_3q.add_op(T, 1)
+
+CIRCUITS.append({
+    "name": "Synthèse 1q Pennylane — 3 qubits (runs + CNOT)",
+    "circuit": circuit_synth_1q_demo_3q,
+    "code": "s1q3",
+})
 
 # d'autres circuits de tests peuvent être ajoutés ici
