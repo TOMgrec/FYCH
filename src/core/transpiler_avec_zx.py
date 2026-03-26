@@ -3,7 +3,7 @@ from typing import Callable, List, Type
 
 import networkx as nx
 
-from src.ZX.pass_zx_v1_1 import ZXGlobalPass
+from src.ZX.pass_zx_v1_1_tuned import ZXGlobalPass
 from src.core.circuit import Circuit
 from src.core.gate import *
 from src.core.parallel_circuit import LayerOrderer

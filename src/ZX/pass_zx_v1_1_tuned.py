@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Dict, List, Sequence, Tuple
 
 import pyzx as zx
@@ -131,26 +131,22 @@ def qiskit_circuit_metrics(qc: QuantumCircuit) -> dict[str, int]:
 
 
 
-def accept_gatecount_first_v3(before: dict[str, int], after: dict[str, int]) -> bool:
-    """Strict gate-count-first acceptance.
-
-    V3 is intentionally closer to V1 than V2:
-    - always accept when total gates go down,
-    - reject when total gates go up,
-    - on ties, break ties by 2Q count, then depth, then SWAPs.
-    """
+def accept_gatecount_first(before: dict[str, int], after: dict[str, int]) -> bool:
     if after["total_gates"] < before["total_gates"]:
         return True
     if after["total_gates"] > before["total_gates"]:
         return False
-    if after["two_qubit_gates"] < before["two_qubit_gates"]:
+
+    if after["two_qubit_gates"] <= before["two_qubit_gates"] - 2:
         return True
     if after["two_qubit_gates"] > before["two_qubit_gates"]:
         return False
+
     if after["depth_total"] < before["depth_total"]:
         return True
     if after["depth_total"] > before["depth_total"]:
         return False
+
     return after["swap_gates"] < before["swap_gates"]
 
 
@@ -188,7 +184,7 @@ DEFAULT_PRE_CONFIG = ZXWindowConfig(
     max_block_qubits=5,
     min_two_qubit_gates=3,
     min_phase_gates=2,
-    max_windows=6,
+    max_windows=8,
     max_rounds=2,
     cleanup_optimization_level=2,
     enable_pivot=True,
@@ -211,6 +207,17 @@ DEFAULT_POST_CONFIG = ZXWindowConfig(
 )
 
 
+def make_pre_config(*, max_block_gates: int, min_block_gates: int | None = None) -> ZXWindowConfig:
+    """Return a copy of DEFAULT_PRE_CONFIG with a different max_block_gates.
+
+    By default, the lower bound is kept at the default value but clipped so that
+    min_block_gates <= max_block_gates.
+    """
+    effective_min = DEFAULT_PRE_CONFIG.min_block_gates if min_block_gates is None else min_block_gates
+    effective_min = min(effective_min, max_block_gates)
+    return replace(DEFAULT_PRE_CONFIG, min_block_gates=effective_min, max_block_gates=max_block_gates)
+
+
 
 def _window_stats(qc: QuantumCircuit) -> dict[str, int]:
     gate_count = len(qc.data)
@@ -218,11 +225,11 @@ def _window_stats(qc: QuantumCircuit) -> dict[str, int]:
     two_q = 0
     phase_count = 0
     cx_phase_cx_patterns = 0
-    repeated_pair_hits = 0
+    repeated_pairs = 0
 
     names: List[str] = []
     qarg_sets: List[set[int]] = []
-    pair_hist: dict[tuple[int, int], int] = {}
+    pair_counts: dict[tuple[int, int], int] = {}
 
     for inst in qc.data:
         name = _instruction_name(inst)
@@ -235,9 +242,7 @@ def _window_stats(qc: QuantumCircuit) -> dict[str, int]:
             two_q += 1
             if len(qset) == 2:
                 pair = tuple(sorted(qset))
-                pair_hist[pair] = pair_hist.get(pair, 0) + 1
-                if pair_hist[pair] >= 2:
-                    repeated_pair_hits += 1
+                pair_counts[pair] = pair_counts.get(pair, 0) + 1
         if _is_phase_gate(name):
             phase_count += 1
 
@@ -246,24 +251,27 @@ def _window_stats(qc: QuantumCircuit) -> dict[str, int]:
             if qarg_sets[i - 1] & qarg_sets[i] and qarg_sets[i] & qarg_sets[i + 1]:
                 cx_phase_cx_patterns += 1
 
+    for count in pair_counts.values():
+        if count >= 2:
+            repeated_pairs += count - 1
+
     return {
         "gate_count": gate_count,
         "qubit_count": len(qubits),
         "two_q": two_q,
         "phase_count": phase_count,
         "cx_phase_cx_patterns": cx_phase_cx_patterns,
-        "repeated_pair_hits": repeated_pair_hits,
+        "repeated_pairs": repeated_pairs,
     }
 
 
 
 def _window_score(stats: dict[str, int]) -> float:
-    # V3 = V1 + modest motif bonus.
     return (
         5.0 * stats["two_q"]
         + 4.0 * stats["phase_count"]
-        + 8.0 * stats["cx_phase_cx_patterns"]
-        + 2.0 * stats["repeated_pair_hits"]
+        + 6.0 * stats["cx_phase_cx_patterns"]
+        + 2.0 * stats["repeated_pairs"]
         - 0.5 * stats["gate_count"]
         - 1.8 * stats["qubit_count"]
     )
@@ -364,39 +372,19 @@ def optimize_local_block_zx_pre(sub_qc: QuantumCircuit, config: ZXWindowConfig, 
         g = zx_circ.to_graph()
         project_simp.to_graph_like(g)
 
-        # Conservative baseline first.
         for _ in range(3):
             changed = False
             changed |= project_simp.id_simp(g, quiet=quiet) > 0
             changed |= project_simp.spider_simp(g, quiet=quiet) > 0
-            changed |= project_simp.spider_simp(g, quiet=quiet) > 0
             if not changed:
                 break
 
-        # Stronger Clifford rewrites only on clearly favorable blocks.
-        strong_clifford_block = (
-            config.enable_pivot
-            and stats["two_q"] >= 4
-            and stats["phase_count"] >= 2
-            and stats["gate_count"] <= 12
-            and (
-                stats["cx_phase_cx_patterns"] >= 1
-                or stats["repeated_pair_hits"] >= 2
-            )
-        )
-        if strong_clifford_block:
+        if config.enable_pivot and stats["two_q"] >= 4 and stats["phase_count"] >= 2 and stats["gate_count"] <= 12:
             project_simp.pivot_simp(g, quiet=quiet)
             if config.enable_lcomp:
                 project_simp.lcomp_simp(g, quiet=quiet)
 
-        # Gadgets only for very phase-rich small blocks.
-        phase_rich_small_block = (
-            config.enable_gadgets
-            and stats["phase_count"] >= 4
-            and stats["qubit_count"] <= 4
-            and stats["cx_phase_cx_patterns"] >= 1
-        )
-        if phase_rich_small_block:
+        if config.enable_gadgets and stats["phase_count"] >= 4 and stats["qubit_count"] <= 4:
             try:
                 project_simp.gadget_simp(g, quiet=quiet)
             except Exception:
@@ -421,7 +409,7 @@ def optimize_local_block_zx_pre(sub_qc: QuantumCircuit, config: ZXWindowConfig, 
         return sub_qc
 
     after = qiskit_circuit_metrics(out_qc)
-    return out_qc if accept_gatecount_first_v3(before, after) else sub_qc
+    return out_qc if accept_gatecount_first(before, after) else sub_qc
 
 
 
@@ -449,21 +437,75 @@ def _rebuild_circuit_with_replacements(
     return new_qc
 
 
+def _to_zx_graph(obj):
+    """
+    Convert a supported object to a PyZX graph.
+
+    Supported:
+    - pyzx.Circuit
+    - pyzx graph-like object (has vertices()/edges())
+    - qiskit.QuantumCircuit
+    """
+    # Case 1: PyZX circuit
+    if isinstance(obj, zx.Circuit):
+        return obj.to_graph()
+
+    # Case 2: already a graph-like object
+    if hasattr(obj, "vertices") and hasattr(obj, "edges"):
+        return obj.copy()
+
+    # Case 3: Qiskit circuit
+    if QuantumCircuit is not None and isinstance(obj, QuantumCircuit):
+        try:
+            from qiskit.qasm2 import dumps as qasm2_dumps
+            qasm_str = qasm2_dumps(obj)
+        except Exception:
+            if hasattr(obj, "qasm"):
+                qasm_str = obj.qasm()
+            else:
+                raise TypeError("Cannot export QuantumCircuit to OpenQASM2.")
+        return zx.Circuit.from_qasm(qasm_str).to_graph()
+
+    raise TypeError(f"Unsupported object type: {type(obj)}")
+
+
+def zx_equivalent(initial_obj, modified_obj, *, full_reduce_first=False, preserve_scalar=False):
+    """
+    Test whether two ZX objects are semantically equivalent.
+
+    Parameters
+    ----------
+    initial_obj, modified_obj
+        Can be:
+        - pyzx.Circuit
+        - pyzx graph
+        - qiskit.QuantumCircuit
+    full_reduce_first : bool
+        If True, applies zx.simplify.full_reduce(...) before comparison.
+        Usually not necessary, but can help in some workflows.
+    preserve_scalar : bool
+        If False, compares up to global scalar / phase.
+        This is usually what you want for circuit equivalence.
+
+    Returns
+    -------
+    bool
+        True if equivalent, False otherwise.
+    """
+    g1 = _to_zx_graph(initial_obj)
+    g2 = _to_zx_graph(modified_obj)
+
+    if full_reduce_first:
+        zx.simplify.full_reduce(g1)
+        zx.simplify.full_reduce(g2)
+
+    return zx.compare_tensors(g1, g2, preserve_scalar=preserve_scalar)
 # ---------------------------------------------------------------------------
 # Public pass class
 # ---------------------------------------------------------------------------
 
 
 class ZXGlobalPass:
-    """V3 ZX pass.
-
-    V3 is intentionally closer to the best V1 behavior:
-    - windows stay at 8-14 gates,
-    - acceptance is strict and gate-count first,
-    - motif-awareness is added only as a modest bonus,
-    - rewrites remain conservative by default.
-    """
-
     def __init__(
         self,
         *,
@@ -492,7 +534,12 @@ class ZXGlobalPass:
 
                 before = qiskit_circuit_metrics(sub_qc)
                 after = qiskit_circuit_metrics(opt_sub)
-                if accept_gatecount_first_v3(before, after):
+
+                if not zx_equivalent(sub_qc, opt_sub):
+                    if not self.quiet:
+                        print("[ZX] rejected (not equivalent)")
+                    continue
+                if accept_gatecount_first(before, after):
                     replacements[window.start] = (window.end, opt_sub, qubits)
                     changed = True
                 else:
