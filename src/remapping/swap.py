@@ -117,11 +117,61 @@ class SimpleQMR(IterQMR):
         return swaps, [(path[-2],path[-1])]
     
 
+class PathSwapSave:
+    edge_start: tuple[int, int]
+    edge_end: tuple[int, int]
+    swaps: list[tuple[int, int]]
+
+    def __init__(self, topo: nx.Graph, edge_start: tuple[int, int], edge_end: tuple[int, int]) -> None:
+        self.edge_start = edge_start
+        self.edge_end = edge_end
+        self.swaps = []
+
+        path0 = nx.shortest_path(topo, edge_start[0], edge_end[0])
+        path1 = nx.shortest_path(topo, edge_start[1], edge_end[1])
+        for path in [path0, path1]:
+            for i in range(len(path) - 1):
+                self.swaps.append((path[i], path[i+1]))
+
+    def apply_swaps(self, perm: Mapping) -> None:
+        for a,b in self.swaps[::-1]:
+            perm.add_swap(a,b)
+
+    def reverse(self) -> 'PathSwapSave':
+        rev = object.__new__(PathSwapSave)
+        rev.edge_start = (self.edge_start[1], self.edge_start[0])
+        rev.edge_end = (self.edge_end[1], self.edge_end[0])
+        rev.swaps = self.swaps
+        return rev
+
+    @staticmethod
+    def all_path_swap(topo: nx.Graph, edge: tuple[int, int]) -> list['PathSwapSave']:
+        a,b = edge
+        all = set()
+        for path in nx.all_shortest_paths(topo, a, b):
+            for i in range(len(path) - 1):
+                f,g = path[i],path[i+1]
+                if not (f,g) in all:
+                    all.add(PathSwapSave(topo, edge, (f,g)))
+        return list(all)
+
+
+
+
 class NextKQMR(IterQMR):
     K = 3
 
+    all_paths: dict[tuple[int,int], list[PathSwapSave]]
+
     def __init__(self, circuit: Circuit, layer_orderer: LayerOrderer | LayerOrderer) -> None:
         super().__init__(circuit, layer_orderer)
+        self.all_paths = {}
+
+        for a in range(self.nbqubits):
+            for b in range(a+1, self.nbqubits):
+                self.all_paths[(a, b)] = PathSwapSave.all_path_swap(circuit.topo, (a,b))
+                self.all_paths[(b, a)] = [pss.reverse() for pss in self.all_paths[(a, b)]]
+
 
     def rec_search(self, iter_parallel: IterParallel, k: int, perm: Mapping) -> tuple[list[tuple[int, int]], list[tuple[int, int]], int]:
         if k==0:
@@ -131,19 +181,14 @@ class NextKQMR(IterQMR):
             return [],[], 0
         paths = nx.all_shortest_paths(self.topo, perm[w_gate.qubits[0]], perm[w_gate.qubits[1]])
         explored_edges = {}
-        for path in paths:
-            for i in range(len(path)-1):
-                edge = path[i], path[i+1]
-                if not edge in explored_edges:
-                    permC = perm.copy()
-                    for j in range(i):
-                        permC.add_swap(path[j], path[j+1])
-                    for j in range(i+1, len(path)-1):
-                        permC.add_swap(path[j], path[j+1])
-                    explored_edges[edge] = self.rec_search(iter_parallel.copy(), k-1, permC)
+        a,b = perm[w_gate.qubits[0]], perm[w_gate.qubits[1]]
+        for pss in self.all_paths[(a, b)]:
+            permC = perm.copy()
+            pss.apply_swaps(permC)
+            explored_edges[pss.edge_end] = self.rec_search(iter_parallel.copy(), k-1, permC)
         best_edge = min(explored_edges, key=lambda e : explored_edges[e][2])
         o_e, c_g, v = explored_edges[best_edge]
-        return [best_edge] + o_e, [(w_gate.qubits[0], w_gate.qubits[1])] + c_g, v + len(path) - 1
+        return [best_edge] + o_e, [(w_gate.qubits[0], w_gate.qubits[1])] + c_g, v + len(pss.swaps)
 
 
 
