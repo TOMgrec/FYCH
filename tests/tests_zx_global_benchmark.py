@@ -1,15 +1,16 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+import os
+import sys
+from dataclasses import dataclass, field
 from statistics import mean, pstdev
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 import matplotlib.pyplot as plt
 import networkx as nx
 from qiskit import QuantumCircuit
 
 from stats.stats import generate_circuit  # R2: fixed import (was stats.FYCH.stats)
-
 
 from src.utils.metrics_v2 import count_2, count_gates, count_swaps, depth
 
@@ -35,6 +36,9 @@ PIPELINES = {
 }
 
 
+DATA_FOLDER_ROOT = os.path.join("resource", "circuits", "data_folder")
+
+
 @dataclass(frozen=True)
 class BenchConfig:
     n_circuits: int = 12
@@ -42,6 +46,9 @@ class BenchConfig:
     depth: int = 60
     base_seed: int = 0
     use_nighthawk_subgraph: bool = True
+    # If set, load circuits from resource/circuits/data_folder/<data_folder>/qasm/<i>
+    # instead of generating random circuits. n_qubits/depth/base_seed are ignored.
+    data_folder: Optional[str] = None
 
 
 
@@ -101,6 +108,27 @@ def aggregate_mean_ci95(values: List[float]) -> tuple[float, float]:
 
 
 
+def load_circuits_from_data_folder(folder_name: str, n_circuits: int, offset: int = 0) -> list[tuple["Circuit", int]]:
+    """Load QASM circuits from resource/circuits/data_folder/<folder_name>/qasm/<i>.
+
+    Returns a list of (Circuit, n_qubits) tuples.
+    """
+    qasm_dir = os.path.join(DATA_FOLDER_ROOT, folder_name, "qasm")
+    indices = sorted(os.listdir(qasm_dir), key=lambda x: int(x))[offset : offset + n_circuits]
+
+    circuits = []
+    topo_cache: dict[int, nx.Graph] = {}
+    for idx in indices:
+        qc = QuantumCircuit.from_qasm_file(os.path.join(qasm_dir, idx))
+        n_qubits = qc.num_qubits
+        if n_qubits not in topo_cache:
+            topo = set_nighthawk()
+            nodes = list(sorted(topo.nodes()))[:n_qubits]
+            topo_cache[n_qubits] = nx.convert_node_labels_to_integers(topo.subgraph(nodes).copy())
+        circuits.append((Circuit.from_qiskit(qc, topo_cache[n_qubits]), n_qubits))
+    return circuits
+
+
 def run_pipeline(circuit: Circuit, pipeline: str, zx_pass: ZXGlobalPass) -> Circuit:
     transpiler = Transpiler(circuit)
     runner = PIPELINES[pipeline]
@@ -109,6 +137,8 @@ def run_pipeline(circuit: Circuit, pipeline: str, zx_pass: ZXGlobalPass) -> Circ
 
 
 def benchmark_pipelines(config: BenchConfig) -> dict[str, dict[str, float]]:
+    # data_folder circuits have 1000+ gates; their linked list requires extra recursion depth for deepcopy
+    sys.setrecursionlimit(100_000)
     topo = _induced_path_friendly_topology(config.n_qubits)
     zx_pass = ZXGlobalPass(
         pre_config=DEFAULT_PRE_CONFIG,
@@ -133,12 +163,17 @@ def benchmark_pipelines(config: BenchConfig) -> dict[str, dict[str, float]]:
         for name in PIPELINES
     }
 
+    if config.data_folder is not None:
+        circuit_list = load_circuits_from_data_folder(config.data_folder, config.n_circuits)
+    else:
+        circuit_list = None
+
     for i in range(config.n_circuits):
-        seed = config.base_seed + i
-        #qc = make_random_phase_rich_qiskit_circuit(config.n_qubits, config.depth, seed)
-        qc = generate_circuit(config.n_qubits,config.depth,seed=seed)
-        #circ = Circuit.from_qiskit(qc, topo)
-        circ = qc
+        if circuit_list is not None:
+            circ, _ = circuit_list[i]
+        else:
+            seed = config.base_seed + i
+            circ = generate_circuit(config.n_qubits, config.depth, seed=seed)
 
         outputs: dict[str, QuantumCircuit] = {}
         for pipeline in PIPELINES:
@@ -154,7 +189,10 @@ def benchmark_pipelines(config: BenchConfig) -> dict[str, dict[str, float]]:
                 (metrics["total_gates"] - baseline_gates) / max(1.0, baseline_gates)
             )
 
-        print(f"[{i+1}/{config.n_circuits}] done (seed={seed})")
+        if circuit_list is not None:
+            print(f"[{i+1}/{config.n_circuits}] done (circuit={i})")
+        else:
+            print(f"[{i+1}/{config.n_circuits}] done (seed={seed})")
 
     out: dict[str, dict[str, float]] = {pipeline: {} for pipeline in PIPELINES}
     for pipeline in PIPELINES:
@@ -196,9 +234,7 @@ def plot_benchmark(results: dict[str, dict[str, float]], *, out_prefix: str = "z
 if __name__ == "__main__":
     cfg = BenchConfig(
         n_circuits=12,
-        n_qubits=8,
-        depth=60,
-        base_seed=0,
+        data_folder="base_test_mnist_784_f95",
     )
     results = benchmark_pipelines(cfg)
     for pipeline, stats in results.items():
