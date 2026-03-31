@@ -23,6 +23,10 @@ class Mapping:
         return "{ " + " | ".join(f"{i}->{self.m_perm[i]}" for i in range(len(self.m_perm))) + " }"
 
     def add_swap(self, a, b):
+        """
+        Multiplie par la droite la permutation par la transposition (a b).
+        Concrètement, la transpostion (a b) sera exécuté en 1er !!
+        """
         self.m_perm[a], self.m_perm[b] = self.m_perm[b], self.m_perm[a]
         self.m_inv[self.m_perm[a]], self.m_inv[self.m_perm[b]] = self.m_inv[self.m_perm[b]], self.m_inv[self.m_perm[a]]
 
