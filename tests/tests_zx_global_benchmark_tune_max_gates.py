@@ -11,7 +11,7 @@ from qiskit import QuantumCircuit
 import pyzx as zx
 
 
-from stats.FYCH.stats import generate_circuit
+from stats.stats import generate_circuit
 from src.utils.metrics_v2 import count_2, count_gates, count_swaps, depth
 from src.core.transpiler_avec_zx import Transpiler
 from src.core.topology import set_nighthawk

@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from statistics import mean, pstdev
-from typing import Dict, Iterable, List
+from typing import Dict, List
 
 import matplotlib.pyplot as plt
 import networkx as nx
 from qiskit import QuantumCircuit
 
-from stats.FYCH.stats import generate_circuit
+from stats.stats import generate_circuit  # R2: fixed import (was stats.FYCH.stats)
 
 
 from src.utils.metrics_v2 import count_2, count_gates, count_swaps, depth

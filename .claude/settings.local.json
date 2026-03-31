@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -c \"from src.ZX.pass_zx_v1_1_tuned import ZXGlobalPass, DEFAULT_POST_CONFIG, DEFAULT_PRE_CONFIG, make_pre_config; print\\(''tuned OK''\\)\")",
+      "Bash(python -c \"from src.core.transpiler_avec_zx import Transpiler; print\\(''transpiler OK''\\)\")",
+      "Bash(python -c \":*)",
+      "Bash(python -c \"import src.ZX.simplifyZX; print\\(''simplifyZX imports OK''\\)\")"
+    ]
+  }
+}
