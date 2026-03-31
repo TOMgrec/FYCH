@@ -179,7 +179,6 @@ class NextKQMR(IterQMR):
         w_gate = iter_parallel.get_next()
         if w_gate is None:
             return [],[], 0
-        paths = nx.all_shortest_paths(self.topo, perm[w_gate.qubits[0]], perm[w_gate.qubits[1]])
         explored_edges = {}
         a,b = perm[w_gate.qubits[0]], perm[w_gate.qubits[1]]
         for pss in self.all_paths[(a, b)]:
