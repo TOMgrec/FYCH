@@ -1,7 +1,7 @@
 from src.core.circuit import Circuit
 from src.core.parallel_circuit import ParallelCircuit, IterParallel
 from src.remapping.hail import HailQMR, hail_mapping
-from src.remapping.swap import NextKQMR, TimeOrderer, IterQMR, SimpleQMR, RandomQMR, PathSwapSave
+from src.remapping.swap import NextKQMR, TimeOrderer, IterQMR, SimpleQMR, PathSwapSave
 from src.core.transpiler import Transpiler
 from qiskit import QuantumCircuit
 from qiskit.quantum_info import Operator
