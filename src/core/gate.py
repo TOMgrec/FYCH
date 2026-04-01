@@ -4,7 +4,6 @@ import qiskit as qk
 import json
 import numpy as np
 
-from src.utils.error import GateError
 
 CLIFFORD_T_GATESET = ["H", "S", "Sdg", "T", "Tdg", "CX"]
 IBM_GATESET = ["RZ", "SX", "CX"]
@@ -16,12 +15,56 @@ with open("resource/gateset/ibm.json") as f:
     IBM_JSON = json.load(f)
 
 
+def _parse_symbolic_param(expr: str, gate: 'Gate'):
+    """
+    Parse des expressions simples de paramètres dans les JSON de décomposition.
+    Exemples supportés: "pi", "-pi/4", "3*pi/2", "theta", "theta+pi", "phi+3*pi", "lam".
+    """
+    s = expr.strip().replace(" ", "")
+    if s == "theta":
+        return gate.theta
+    if s == "phi":
+        return gate.phi
+    if s == "lam":
+        return gate.lam
+    if s == "theta+pi":
+        return gate.theta + np.pi
+    if s == "phi+3pi" or s == "phi+3*pi":
+        return gate.phi + 3 * np.pi
+    if s == "pi":
+        return np.pi
+    if s == "-pi":
+        return -np.pi
+    if "pi" in s:
+        # Gestion simple de a*pi/b ou +/-pi/b
+        sign = -1.0 if s.startswith("-") else 1.0
+        t = s[1:] if s[:1] in "+-" else s
+        # "pi/4"
+        if t.startswith("pi/"):
+            return sign * np.pi / float(t.split("/", 1)[1])
+        # "3*pi/2" ou "3pi/2"
+        if "*pi/" in t:
+            a, b = t.split("*pi/", 1)
+            return sign * float(a) * np.pi / float(b)
+        if "pi/" in t:
+            a, b = t.split("pi/", 1)
+            a = a if a else "1"
+            return sign * float(a) * np.pi / float(b)
+        # "3*pi" ou "3pi"
+        if t.endswith("*pi"):
+            return sign * float(t[:-3]) * np.pi
+        if t.endswith("pi"):
+            a = t[:-2] or "1"
+            return sign * float(a) * np.pi
+    raise ValueError(f"Paramètre symbolique non supporté: {expr!r}")
+
+
 def decompose_gate_from_json(gate, qubits:list[int], base_data:dict) -> 'OpList':
     from src.core.operation import Op, OpList
     gate_data = base_data["conversion"].get(gate.GEN_NAME)
     
     if gate_data is None:
-        raise GateError(f"Gate {gate.GEN_NAME} non trouvée dans la base {base_data}")
+        raise ValueError(f"Gate {gate.GEN_NAME} non trouvée dans la base {base_data}")
     
     op_list = OpList(max(qubits)+1)
     for step in gate_data["decomposition"]:
@@ -31,19 +74,13 @@ def decompose_gate_from_json(gate, qubits:list[int], base_data:dict) -> 'OpList'
 
         resolved_params = []
         for p in step["params"]:
-            if p == "theta":
-                resolved_params.append(gate.theta)
-            elif p == "theta+pi":
-                resolved_params.append(gate.theta + np.pi)
-            elif p == "phi+3pi":
-                resolved_params.append(gate.phi + 3*np.pi)
-            elif p == "lam":
-                resolved_params.append(gate.lam)
+            if isinstance(p, str):
+                resolved_params.append(_parse_symbolic_param(p, gate))
             else:
                 resolved_params.append(p)
 
         if step_gate_class is None:
-            raise GateError(f"Gate {step_gate_name} non reconnue")
+            raise ValueError(f"Gate {step_gate_name} non reconnue")
         op_list.append(Op(step_gate_class(*resolved_params), *step_qubits))
 
     return op_list

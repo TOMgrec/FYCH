@@ -5,6 +5,7 @@ from src.remapping.hail import verify_hail
 from src.core.parallel_circuit import valid_parallel_conv
 import sys
 import argparse
+from tests.test_unitary_synth import pennylane_2q_run_roundtrip_unitary_test, synth_2q_runs_pennylane_equiv_test
 
 from tests.test_unitary_synth import (
     unitary_matrix_matches_qiskit_test,
@@ -38,7 +39,9 @@ TESTS = [
     # {"name": "RDQMR", "func": test_rdqmr, "code":"rq"},
     {"name": "Gate.unitary vs Qiskit", "func": unitary_matrix_matches_qiskit_test, "code": "um"},
     {"name": "Pennylane roundtrip 1q (interne)", "func": pennylane_run_roundtrip_unitary_test, "code": "plrt"},
+    {"name": "Pennylane roundtrip 2q (interne)", "func": pennylane_2q_run_roundtrip_unitary_test, "code": "plrt2"},
     {"name": "Synthèse 1q Pennylane (équiv. circuit)", "func": synth_1q_runs_pennylane_equiv_test, "code": "s1q"},
+    {"name": "Synthèse 2q Pennylane (équiv. circuit)", "func": synth_2q_runs_pennylane_equiv_test, "code": "s2q"},
     {"name": "ParallelCircuit après synth 1q", "func": parallel_conv_after_synth_test, "code": "pcs1q"},
     {"name": "transpile() après synth 1q", "func": transpile_chain_after_synth_test, "code": "ts1q"},
     {"name": "PathSwapRemap", "func": path_swap_save_test, "code": "pss"}

@@ -39,7 +39,7 @@
                 {
                     "gate": "RZ",
                     "qubits": [0],
-                    "params": [3.141592653589793]
+                    "params": ["pi"]
                 },
                 {
                     "gate": "SX",
@@ -58,7 +58,7 @@
                 {
                     "gate": "RZ",
                     "qubits": [0],
-                    "params": [3.141592653589793]
+                    "params": ["pi"]
                 }
             ]
         },
@@ -67,7 +67,7 @@
                 {
                     "gate": "RZ",
                     "qubits": [0],
-                    "params": [1.5707963267948966]
+                    "params": ["pi/2"]
                 },
                 {
                     "gate": "SX",
@@ -77,7 +77,7 @@
                 {
                     "gate": "RZ",
                     "qubits": [0],
-                    "params": [1.5707963267948966]
+                    "params": ["pi/2"]
                 }
             ]
         },
@@ -86,7 +86,7 @@
                 {
                     "gate": "RZ",
                     "qubits": [0],
-                    "params": [1.5707963267948966]
+                    "params": ["pi/2"]
                 }
             ]
         },
@@ -104,7 +104,7 @@
                 {
                     "gate": "RZ",
                     "qubits": [0],
-                    "params": [0.7853981633974483]
+                    "params": ["pi/4"]
                 }
             ]
         },
@@ -122,7 +122,7 @@
                 {
                     "gate": "U",
                     "qubits": [0],
-                    "params": ["theta", -1.5707963267948966, 1.5707963267948966]
+                    "params": ["theta", "-pi/2", "pi/2"]
                 }
             ]
         },
@@ -197,7 +197,7 @@
                 {
                     "gate": "RZ",
                     "qubits": [2],
-                    "params": [1.57079632679]
+                    "params": ["pi/2"]
                 },
                 {
                     "gate": "SX",
@@ -207,7 +207,7 @@
                 {
                     "gate": "RZ",
                     "qubits": [2],
-                    "params": [1.57079632679]
+                    "params": ["pi/2"]
                 },
                 {
                     "gate": "CX",
@@ -217,7 +217,7 @@
                 {
                     "gate": "RZ",
                     "qubits": [2],
-                    "params": [-0.7853981633974483]
+                    "params": ["-pi/4"]
                 },
                 {
                     "gate": "CX",
@@ -227,7 +227,7 @@
                 {
                     "gate": "RZ",
                     "qubits": [2],
-                    "params": [0.7853981633974483]
+                    "params": ["pi/4"]
                 },
                 {
                     "gate": "CX",
@@ -237,12 +237,12 @@
                 {
                     "gate": "RZ",
                     "qubits": [1],
-                    "params": [0.7853981633974483]
+                    "params": ["pi/4"]
                 },
                 {
                     "gate": "RZ",
                     "qubits": [2],
-                    "params": [-0.7853981633974483]
+                    "params": ["-pi/4"]
                 },
                 {
                     "gate": "CX",
@@ -257,17 +257,17 @@
                 {
                     "gate": "RZ",
                     "qubits": [2],
-                    "params": [2.35619449019]
+                    "params": ["3*pi/4"]
                 },
                 {
                     "gate": "RZ",
                     "qubits": [0],
-                    "params": [0.7853981633974483]
+                    "params": ["pi/4"]
                 },
                 {
                     "gate": "RZ",
                     "qubits": [1],
-                    "params": [-0.7853981633974483]
+                    "params": ["-pi/4"]
                 },
                 {
                     "gate": "SX",
@@ -282,7 +282,7 @@
                 {
                     "gate": "RZ",
                     "qubits": [2],
-                    "params": [1.57079632679]
+                    "params": ["pi/2"]
                 }
             ]
         }
