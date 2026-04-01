@@ -1,6 +1,7 @@
 from src.core.gate import Gate, SWAP
 from src.utils.linked_list import LinkedList, Node
 import networkx as nx
+from src.utils.error import GateError
 
 class Op:
 
@@ -17,7 +18,7 @@ class Op:
 
         self.qubits = list(qubits)
         if len(self.qubits) != self.gate.NQUBITS:
-            raise ValueError(f"Gate {self.gate.NAME} expected {self.gate.NQUBITS}, got {len(self.qubits)}") 
+            raise GateError(f"Gate {self.gate.NAME} expected {self.gate.NQUBITS}, got {len(self.qubits)}")
 
     # méthode qui invoque la décomposition, qui se passe essentiellement dans Gate
     def decompose(self, base):
@@ -62,7 +63,7 @@ class OpList(LinkedList[Op]):
         """Vérifie que l'opération utilise les bons qubits."""
         for q in op.get_qubits():
             if q >= self.nbqubits or q < 0:
-                raise ValueError(f"Qubit value from {op} is out of range : {q}")
+                raise GateError(f"Qubit value from {op} is out of range : {q}")
     
     def append(self, op: Op):
         self._check_qubits(op)

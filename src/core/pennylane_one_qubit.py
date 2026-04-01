@@ -15,6 +15,7 @@ import numpy as np
 
 from src.core.gate import Gate, RX, RY, RZ
 from src.core.operation import Op
+from src.utils.error import GateError
 
 
 def _param_to_float(x) -> float:
@@ -54,7 +55,7 @@ def pennylane_ops_to_internal_gates(pl_ops) -> list[Gate]:
             out.append(RZ(_param_to_float(params[0])))
         elif name == "rot":
             if len(params) != 3:
-                raise ValueError(f"Rot attend 3 paramètres, obtenu {params!r}")
+                raise GateError(f"Rot attend 3 paramètres, obtenu {params!r}")
             phi = _param_to_float(params[0])
             theta = _param_to_float(params[1])
             omega = _param_to_float(params[2])

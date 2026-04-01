@@ -3,6 +3,7 @@ from src.core.circuit import Circuit, Op, Gate, SWAP
 from src.utils.linked_list import LinkedList, Node
 from abc import ABC, abstractmethod
 from typing import Iterable, Self, Type, Callable
+from src.utils.error import GateError
 
 
 class ParallelOp:
@@ -45,7 +46,7 @@ class ParallelOp:
         #     p3.wire_ix = 2
         #     return [p1, p2, p3]
         else:
-            raise ValueError(f"Gate {gate} not supported")
+            raise GateError(f"Gate {gate} not supported")
         
     def __repr__(self) -> str:
         return f"[{self.gate} {'X' if self.first else ''} ({self.id})]"
@@ -499,7 +500,7 @@ def valid_parallel_conv(circuit: Circuit) -> bool:
     print(cq1)
     try:
         pcirc = ParallelCircuit.from_oplist(circuit.get_ops())
-    except ValueError as e:
+    except GateError as e:
         print(e.args[0])
         print("Ignore : porte à 3 qubits")
         return True

@@ -4,6 +4,7 @@ import qiskit as qk
 import json
 import numpy as np
 
+from src.utils.error import GateError
 
 CLIFFORD_T_GATESET = ["H", "S", "Sdg", "T", "Tdg", "CX"]
 IBM_GATESET = ["RZ", "SX", "CX"]
@@ -20,7 +21,7 @@ def decompose_gate_from_json(gate, qubits:list[int], base_data:dict) -> 'OpList'
     gate_data = base_data["conversion"].get(gate.GEN_NAME)
     
     if gate_data is None:
-        raise ValueError(f"Gate {gate.GEN_NAME} non trouvée dans la base {base_data}")
+        raise GateError(f"Gate {gate.GEN_NAME} non trouvée dans la base {base_data}")
     
     op_list = OpList(max(qubits)+1)
     for step in gate_data["decomposition"]:
@@ -42,7 +43,7 @@ def decompose_gate_from_json(gate, qubits:list[int], base_data:dict) -> 'OpList'
                 resolved_params.append(p)
 
         if step_gate_class is None:
-            raise ValueError(f"Gate {step_gate_name} non reconnue")
+            raise GateError(f"Gate {step_gate_name} non reconnue")
         op_list.append(Op(step_gate_class(*resolved_params), *step_qubits))
 
     return op_list
