@@ -323,6 +323,32 @@ class T(Gate):
         return np.array([[1, 0], [0, np.exp(1j * np.pi / 4)]], dtype=complex)
 
 
+class Tdg(Gate):
+    NQUBITS = 1
+    NAME = GEN_NAME = "Tdg"
+
+    def __init__(self):
+        pass
+    
+    def __str__(self):
+        return(self.NAME)
+
+    def is_clifford(self):
+        return False
+
+    def is_pauli(self):
+        return False
+
+    def nbqubits(self):
+        return self.NQUBITS
+
+    def to_qiskit(self, qubits, circuit):
+        circuit.tdg(qubits[0])
+
+    def unitary_matrix(self) -> np.ndarray:
+        return np.array([[1, 0], [0, np.exp(-1j * np.pi / 4)]], dtype=complex)
+
+
 class S(Gate):
 
     NQUBITS = 1
@@ -349,6 +375,31 @@ class S(Gate):
     def unitary_matrix(self) -> np.ndarray:
         return np.array([[1, 0], [0, 1j]], dtype=complex)
 
+
+class Sdg(Gate):
+    NQUBITS = 1
+    NAME = GEN_NAME = "Sdg"
+
+    def __init__(self):
+        pass
+    
+    def __str__(self):
+        return(self.NAME)
+
+    def is_clifford(self):
+        return True
+
+    def is_pauli(self):
+        return False
+
+    def nbqubits(self):
+        return self.NQUBITS
+
+    def to_qiskit(self, qubits, circuit):
+        circuit.sdg(qubits[0])
+
+    def unitary_matrix(self) -> np.ndarray:
+        return np.array([[1, 0], [0, -1j]], dtype=complex)
 
 class RZ(Gate):
     
@@ -604,11 +655,13 @@ GATE_LOOKUP = {
     "Y": Y,
     "Z": Z,
     "T": T,
+    "Tdg": Tdg,
     "RZ": RZ,
     "RX": RX,
     "RY": RY,
     "U" : U,
     "CX": CX,
     "SWAP": SWAP,
-    "CCX" : CCX
+    "CCX" : CCX,
+    "Sdg": Sdg,
 }
