@@ -12,6 +12,7 @@ from src.core.gate import *
 from src.utils.metrics import METRICS
 from src.remapping.hail import HailQMR, hail_mapping, Mapping
 from src.remapping.swap import NextKQMR, SimpleQMR, TimeOrderer
+from src.utils.error import InvalidTopologyError, UnequivalentError, TranspilerError
 
 
 def generate_circuit(nbqubits: int, ngates: int, gates = [H, Z, SX, CX], topo_gen: Callable[[int], nx.Graph] = gen_topo_lin, seed = None):
@@ -169,6 +170,7 @@ class BenchmarkSuite:
             transpiler = Transpiler(original_circuit)
             transpile_func(transpiler)
             qiskit_after = transpiler.circuit.to_qiskit()
+            # self._check_transpilation_validity(original_circuit, transpiler.circuit) # beware really long
             status = "SUCCESS"
             error_msg = ""
             metrics_after = {m["name"]: m["metric"](qiskit_after) for m in self.metrics}
@@ -191,6 +193,13 @@ class BenchmarkSuite:
             "metrics_before": metrics_before,
             "metrics_after": metrics_after
         }
+
+    def _check_transpilation_validity(self, original_circuit: Circuit, transpiled_circuit: Circuit) -> None:
+        if not transpiled_circuit._valid_topology():
+            raise InvalidTopologyError("Transpiled circuit does not respect the topology")
+        if not original_circuit.equiv(transpiled_circuit):
+            raise UnequivalentError("Transpiled circuit is not equivalent to the original circuit")
+
 
     # ==========================================
     # 4. SAUVEGARDE ET EXPORTS

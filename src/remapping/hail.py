@@ -28,7 +28,7 @@ import networkx as nx
 from networkx.algorithms.isomorphism import GraphMatcher
 from src.utils.mapping import Mapping
 from src.remapping.swap import IterQMR, TimeOrderer
-from utils.error import GateError
+from src.utils.error import GateError
 
 
 def hail_mapping(circuit: Circuit):
