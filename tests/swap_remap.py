@@ -5,7 +5,6 @@ from src.remapping.swap import NextKQMR, TimeOrderer, IterQMR, SimpleQMR, PathSw
 from src.core.transpiler import Transpiler
 from qiskit import QuantumCircuit
 from qiskit.quantum_info import Operator
-from tests.conversion import ensure_topology
 from src.utils.mapping import Mapping
 import networkx as nx
 import random as rd
@@ -51,22 +50,6 @@ def test_iter_parallel(circuit: Circuit):
         print(e)
         return False
 
-def added_swap_qiskit(circuit: Circuit) -> QuantumCircuit:
-    qc_prefix = QuantumCircuit(circuit.nbqubits)
-    for transpo in circuit.in_map.decomposition_transpositions():
-        qc_prefix.swap(transpo[0], transpo[1])
-    qc_suffix = circuit.to_qiskit()
-    for transpo in circuit.out_map.decomposition_transpositions():
-        qc_suffix.swap(transpo[0], transpo[1])
-    return qc_prefix.compose(qc_suffix)
-
-def circuit_equivalence(c1: Circuit, c2: Circuit):
-    cq1 = added_swap_qiskit(c1)
-    cq2 = added_swap_qiskit(c2)
-    op1 = Operator(cq1)
-    op2 = Operator(cq2)
-    return op1.equiv(op2)
-
 def test_iter_qmr(circuit: Circuit):
     t = Transpiler(circuit)
     t.decompose()
@@ -76,10 +59,10 @@ def test_iter_qmr(circuit: Circuit):
     print("\nCircuit final : ")
     print(t.get_circuit())
     print("Mapping :\n\tEntree :", t.get_circuit().in_map, "\n\tSortie :", t.get_circuit().out_map)
-    if not ensure_topology(circuit.topo, t.get_circuit()):
+    if not t.get_circuit()._valid_topology():
         print("\n\tCircuit non compatible avec la topologie")
         return False
-    return circuit_equivalence(t.get_circuit(), circuit)
+    return t.get_circuit().equiv(circuit)
 
 def test_hail_remap(circuit: Circuit):
     t = Transpiler(circuit)
@@ -90,10 +73,10 @@ def test_hail_remap(circuit: Circuit):
     print("\nCircuit final : ")
     print(t.get_circuit())
     print("Mapping :\n\tEntree :", t.get_circuit().in_map, "\n\tSortie :", t.get_circuit().out_map)
-    if not ensure_topology(circuit.topo, t.get_circuit()):
+    if not t.get_circuit()._valid_topology():
         print("\n\tCircuit non compatible avec la topologie")
         return False
-    return circuit_equivalence(t.get_circuit(), circuit)
+    return t.get_circuit().equiv(circuit)
 
 def test_kqmr(circuit: Circuit):
     t = Transpiler(circuit)
@@ -104,10 +87,10 @@ def test_kqmr(circuit: Circuit):
     print("\nCircuit final : ")
     print(t.get_circuit())
     print("Mapping :\n\tEntree :", t.get_circuit().in_map, "\n\tSortie :", t.get_circuit().out_map)
-    if not ensure_topology(circuit.topo, t.get_circuit()):
+    if not t.get_circuit()._valid_topology():
         print("\n\tCircuit non compatible avec la topologie")
         return False
-    return circuit_equivalence(t.get_circuit(), circuit)
+    return t.get_circuit().equiv(circuit)
 
 
 def test_rdqmr(circuit: Circuit):
@@ -119,7 +102,7 @@ def test_rdqmr(circuit: Circuit):
     print("\nCircuit final : ")
     print(t.get_circuit())
     print("Mapping :\n\tEntree :", t.get_circuit().in_map, "\n\tSortie :", t.get_circuit().out_map)
-    if not ensure_topology(circuit.topo, t.get_circuit()):
+    if not t.get_circuit()._valid_topology():
         print("\n\tCircuit non compatible avec la topologie")
         return False
-    return circuit_equivalence(t.get_circuit(), circuit)
+    return t.get_circuit().equiv(circuit)

@@ -1,3 +1,6 @@
+from qiskit import QuantumCircuit
+from qiskit.quantum_info import Operator
+
 from src.core.gate import *
 from src.core.operation import *
 from src.utils.mapping import Mapping
@@ -55,6 +58,38 @@ class Circuit:
             res.add_op(gate, *qubits)
         return res
 
+    def _added_swap_qiskit(self) -> QuantumCircuit:
+        qc_prefix = QuantumCircuit(self.nbqubits)
+        for transpo in self.in_map.decomposition_transpositions():
+            qc_prefix.swap(transpo[0], transpo[1])
+        qc_suffix = self.to_qiskit()
+        for transpo in self.out_map.decomposition_transpositions():
+            qc_suffix.swap(transpo[0], transpo[1])
+        return qc_prefix.compose(qc_suffix)
+
+    def equiv(self, other: 'Circuit') -> bool:
+        """
+        Check whether two circuits are equivalent.
+        :param other: Circuit to check with
+        :return: `True` iff the two circuits are equivalent
+        """
+        cq1 = self._added_swap_qiskit()
+        cq2 = other._added_swap_qiskit()
+        op1 = Operator(cq1)
+        op2 = Operator(cq2)
+        return op1.equiv(op2)
+
+    def _valid_topology(self) -> bool:
+        """
+        Check if topology is respected by the circuit.
+        :return: `True` iff the 2 qubits gates respect the topology
+        """
+        for op in self.ops:
+            qubits = op.get_qubits()
+            if op.get_gate().NQUBITS == 2:
+                if not self.topo.has_edge(qubits[0], qubits[1]):
+                    return False
+        return True
 
     def __eq__(self, other):
         if not isinstance(other, Circuit):
