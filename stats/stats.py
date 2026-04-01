@@ -140,7 +140,7 @@ class BenchmarkSuite:
         else:
             print(f">>> Exécution parallèle sur {n_threads} threads...")
             # Utilisation de ThreadPoolExecutor
-            with concurrent.futures.ThreadPoolExecutor(max_workers=n_threads) as executor:
+            with concurrent.futures.ProcessPoolExecutor(max_workers=n_threads) as executor:
                 # On lance toutes les tâches
                 futures = [executor.submit(self._run_single_task, *task) for task in tasks]
 
