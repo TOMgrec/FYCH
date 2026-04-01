@@ -119,7 +119,7 @@ class HailQMR(IterQMR):
     def get_bests_sw(self) -> tuple[list[tuple[list, list]], float]:
         """"détermine les listes de swaps les plus efficaces"""
         #allisw = swaps_li(self.ref_circuit)
-        allisw = swaps_li2(pre_calc_edges(self.iter_parallel.get_all_layers()))
+        allisw = swaps_li2(self.pre_calc_edges(self.iter_parallel.get_all_layers()))
         avg = 0
         res = []
         for e in allisw :
@@ -187,22 +187,38 @@ class HailQMR(IterQMR):
                 path = nx.shortest_path(self.topo, source=prov[0], target=prov[1])
                 return ([(path[0], path[1])], [])
             
+    def pre_calc_edges(self, layers: list[list[Op]])->list[tuple[int, int]]:
+        """Calcule la liste des arêtes impliquées dans les portes 2q du circuit"""
+        edges = []
+        if len(layers) == 0:
+            return edges
+        if len(layers) == 1:
+            for op in layers[0]:
+                if len(op.qubits) == 2:
+                    for e in self.topo.neighbors(op.qubits[0]) :
+                        edges.append((op.qubits[0], e))
+                    for e in self.topo.neighbors(op.qubits[1]) :
+                        edges.append((op.qubits[1], e))
+            return edges
+        if len(layers) == 2:
+            for op in layers[0] + layers[1]:
+                if len(op.qubits) == 2:
+                    for e in self.topo.neighbors(op.qubits[0]) :
+                        edges.append((op.qubits[0], e))
+                    for e in self.topo.neighbors(op.qubits[1]) :
+                        edges.append((op.qubits[1], e))
+            return edges
+        for op in layers[0] + layers[1] + layers[2]:
+            if len(op.qubits) == 2:
+                for e in self.topo.neighbors(op.qubits[0]) :
+                    edges.append((op.qubits[0], e))
+                for e in self.topo.neighbors(op.qubits[1]) :
+                    edges.append((op.qubits[1], e))
+        return edges
+            
 
 
-def swaps_li(circuit: Circuit)->list[list[tuple[int, int]]]:
-    """Calcule toutes les listes de au plus 3 swaps possibles et renvoie une liste de liste de tuples"""
-    li_swaps = []
-    for (i,j) in circuit.topo.edges():
-        li_swaps.append([(i, j)])
-    n1 = len(li_swaps)
-    for i in range(n1):
-        for j in range(n1):
-            li_swaps.append([li_swaps[i][0], li_swaps[j][0]])
-    n2 = len(li_swaps)
-    for i in range(n1):
-        for j in range(n1, n2):
-            li_swaps.append([li_swaps[i][0], li_swaps[j][0], li_swaps[j][1]])
-    return li_swaps
+
 
 def swaps_li2(edges: list[tuple[int, int]])->list[list[tuple[int, int]]]:
     """Calcule toutes les listes de au plus 3 swaps possibles et renvoie une liste de liste de tuples"""
@@ -219,22 +235,3 @@ def swaps_li2(edges: list[tuple[int, int]])->list[list[tuple[int, int]]]:
             li_swaps.append([li_swaps[i][0], li_swaps[j][0], li_swaps[j][1]])
     return li_swaps
 
-def pre_calc_edges(layers: list[list[Op]])->list[tuple[int, int]]:
-    """Calcule la liste des arêtes impliquées dans les portes 2q du circuit"""
-    edges = []
-    if len(layers) == 0:
-        return edges
-    if len(layers) == 1:
-        for op in layers[0]:
-            if len(op.qubits) == 2:
-                edges.append((op.qubits[0], op.qubits[1]))
-        return edges
-    if len(layers) == 2:
-        for op in layers[0] + layers[1]:
-            if len(op.qubits) == 2:
-                edges.append((op.qubits[0], op.qubits[1]))
-        return edges
-    for op in layers[0] + layers[1] + layers[2]:
-        if len(op.qubits) == 2:
-            edges.append((op.qubits[0], op.qubits[1]))
-    return edges
