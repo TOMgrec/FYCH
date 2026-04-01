@@ -16,7 +16,7 @@ from src.utils.metrics_v2 import count_2, count_gates, count_swaps, depth
 
 
 
-from src.core.transpiler_avec_zx import Transpiler
+from src.core.transpiler import Transpiler
 
 
 from src.core.circuit import Circuit

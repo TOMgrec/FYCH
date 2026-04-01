@@ -360,7 +360,7 @@ class TestR10SemanticCorrectness:
     def test_commute_and_cancel_preserves_unitary(self, gen_fn, seed):
         """commute_and_cancel must not change the circuit's unitary."""
         import copy
-        from src.core.transpiler_avec_zx import Transpiler
+        from src.core.transpiler import Transpiler
         from src.core.circuit import Circuit
 
         qc_in = gen_fn(n_qubits=3, seed=seed)

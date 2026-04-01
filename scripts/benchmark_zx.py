@@ -32,7 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from qiskit import transpile as qiskit_transpile
 from src.core.circuit import Circuit
 from src.core.topology import set_nighthawk
-from src.core.transpiler_avec_zx import Transpiler
+from src.core.transpiler import Transpiler
 from src.ZX.pass_zx_core import QISKIT_BASIS
 from src.ZX.pass_zx_v1_1 import ZXGlobalPass, DEFAULT_PRE_CONFIG, DEFAULT_POST_CONFIG
 from src.utils.metrics_v2 import count_2, count_gates, count_swaps, depth

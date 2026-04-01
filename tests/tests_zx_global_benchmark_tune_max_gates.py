@@ -13,7 +13,7 @@ import pyzx as zx
 
 from stats.stats import generate_circuit
 from src.utils.metrics_v2 import count_2, count_gates, count_swaps, depth
-from src.core.transpiler_avec_zx import Transpiler
+from src.core.transpiler import Transpiler
 from src.core.topology import set_nighthawk
 from src.ZX.pass_zx_v1_1_tuned import ZXGlobalPass, DEFAULT_POST_CONFIG, DEFAULT_PRE_CONFIG, make_pre_config
 
