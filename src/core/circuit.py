@@ -51,9 +51,16 @@ class Circuit:
             ngate = instruction.name
             try:
                 cls = getattr(sys.modules[__name__], ngate.upper())
+                gate = cls(*instruction.params)
             except AttributeError as e:
-                raise NotImplementedError(f"Gate {ngate} not implemented")
-            gate = cls(*instruction.params)
+                if ngate.lower().startswith('c'):
+                    try:
+                        cls = getattr(sys.modules[__name__], ngate.upper())
+                        gate = Conditional(cls(*instruction.params))
+                    except AttributeError as e:
+                        raise NotImplementedError(f"Gate {ngate} not implemented")
+                else:
+                    raise NotImplementedError(f"Gate {ngate} not implemented")
             qubits = [qubit._index for qubit in instruction.qubits]
             res.add_op(gate, *qubits)
         return res

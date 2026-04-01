@@ -611,6 +611,60 @@ class SWAP(Gate):
         )
 
 
+class Conditional(Gate):
+    # Valeur par défaut pour satisfaire la vérification de la métaclasse Gate.__init_subclass__
+    # La vraie valeur sera définie dans l'instance
+    NQUBITS = -1
+    NAME = GEN_NAME = "Conditional"
+
+    def __init__(self, base_gate: Gate):
+        self.base_gate = base_gate
+        self.NQUBITS = base_gate.NQUBITS + 1
+        self.NAME = f"C{self.base_gate.NAME}"
+        self.GEN_NAME = f"C{self.base_gate.GEN_NAME}"
+
+    def __str__(self):
+        return self.NAME
+
+    def is_pauli(self):
+        # Une porte contrôlée n'est jamais une pure matrice de Pauli
+        return False
+
+    def is_clifford(self):
+        # Dans le formalisme stabilisateur, une porte C(U) est de Clifford
+        # si et seulement si U est une porte de Pauli (ex: CX, CY, CZ).
+        return self.base_gate.is_pauli()
+
+    def nbqubits(self):
+        return self.NQUBITS
+
+    def to_qiskit(self, qubits: list[int], circuit: qk.QuantumCircuit):
+        # On crée un sous-circuit contenant uniquement la porte de base
+        sub_qc = qk.QuantumCircuit(self.base_gate.nbqubits())
+        self.base_gate.to_qiskit([0], sub_qc)
+
+        # On le convertit en gate et on ajoute 1 qubit de contrôle
+        c_gate = sub_qc.data[-1].operation.control(1)
+
+        # Le premier qubit de la liste 'qubits' est le contrôle, les suivants sont les cibles
+        circuit.append(c_gate, qubits)
+
+    def unitary_matrix(self) -> np.ndarray:
+        U = self.base_gate.unitary_matrix()
+        N = self.base_gate.nbqubits()
+
+        # Projecteurs sur le qubit de contrôle (0 ou 1)
+        P0 = np.array([[1, 0], [0, 0]], dtype=complex)
+        P1 = np.array([[0, 0], [0, 1]], dtype=complex)
+
+        # Matrice identité pour les qubits cibles
+        I_N = np.eye(2 ** N, dtype=complex)
+
+        # Convention Qiskit (Little-Endian) : le qubit de contrôle est à l'index 0 (à droite dans le produit tensoriel).
+        # U_c = (U ⊗ |1><1|) + (I_N ⊗ |0><0|)
+        return np.kron(U, P1) + np.kron(I_N, P0)
+
+
 # Portes à n>=3 qubits
 
 class CCX(Gate):
