@@ -108,6 +108,24 @@
                 }
             ]
         },
+        "TDG": {
+            "decomposition": [
+                {
+                    "gate": "RZ",
+                    "qubits": [0],
+                    "params": ["-pi/4"]
+                }
+            ]
+        },
+        "SDG": {
+            "decomposition": [
+                {
+                    "gate": "RZ",
+                    "qubits": [0],
+                    "params": ["-pi/2"]
+                }
+            ]
+        },
         "RZ": {
             "decomposition": [
                 {
