@@ -33,6 +33,8 @@ from src.remapping.swap import IterQMR, TimeOrderer
 
 from itertools import permutations
 import itertools
+from src.utils.error import GateError
+
 
 
 
@@ -80,13 +82,10 @@ def hail_mapping(circuit: Circuit):
 def verify_hail(circuit: Circuit):
     try:
         mapping = hail_mapping(circuit)
-    except ValueError as e:
-        if "Gate" in e.args[0]:
-            print(e.args[0])
-            print("Ignore : porte à 3 qubits")
-            return True
-        else:
-            raise e
+    except GateError as e:
+        print(e.args[0])
+        print("Ignore : porte à 3 qubits")
+        return True
     return mapping._is_valid()
 
 def swaps_to_perm(circuit: Circuit, li: list[tuple[int, int]]):

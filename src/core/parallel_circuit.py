@@ -3,6 +3,7 @@ from src.core.circuit import Circuit, Op, Gate, SWAP
 from src.utils.linked_list import LinkedList, Node
 from abc import ABC, abstractmethod
 from typing import Iterable, Self, Type, Callable
+from src.utils.error import GateError
 
 
 class ParallelOp:
@@ -13,8 +14,6 @@ class ParallelOp:
     def __init__(self, gate: Gate) -> None:
         self.gate: Gate = gate
         self.first: bool = False
-        # Indice du fil par rapport à ``op.qubits`` (0..NQUBITS-1) pour recoller les lignes
-        # self.wire_ix: int = 0
         self.id:int = ParallelOp._count
         ParallelOp._count += 1
     
@@ -28,24 +27,9 @@ class ParallelOp:
             p2 = ParallelOp(gate)
             p1.first = True
             p2.first = False
-            # p1.wire_ix = 0
-            # p2.wire_ix = 1
             return [p1, p2]
-        # elif gate.NQUBITS == 3:              # les portes à 3 qubits ne sont pas considérées ici mais au cas où on voudrait changer ça plus tard
-        #     p1 = ParallelOp(gate)
-        #     ParallelOp._count -= 1
-        #     p2 = ParallelOp(gate)
-        #     ParallelOp._count -= 1
-        #     p3 = ParallelOp(gate)
-        #     p1.first = True
-        #     p2.first = False
-        #     p3.first = False
-        #     p1.wire_ix = 0
-        #     p2.wire_ix = 1
-        #     p3.wire_ix = 2
-        #     return [p1, p2, p3]
         else:
-            raise ValueError(f"Gate {gate} not supported")
+            raise GateError(f"Gate {gate} not supported")
         
     def __repr__(self) -> str:
         return f"[{self.gate} {'X' if self.first else ''} ({self.id})]"
@@ -499,7 +483,7 @@ def valid_parallel_conv(circuit: Circuit) -> bool:
     print(cq1)
     try:
         pcirc = ParallelCircuit.from_oplist(circuit.get_ops())
-    except ValueError as e:
+    except GateError as e:
         print(e.args[0])
         print("Ignore : porte à 3 qubits")
         return True

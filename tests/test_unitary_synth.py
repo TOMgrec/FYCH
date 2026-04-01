@@ -38,6 +38,7 @@ from src.core.pennylane_one_qubit import (
     synthesize_1q_run_via_pennylane,
     unitary_to_su2,
 )
+from src.core.pennylane_two_qubit import compose_2q_run_unitary, synthesize_2q_run_via_pennylane
 from src.core.transpiler import Transpiler
 
 
@@ -158,3 +159,29 @@ def transpile_chain_after_synth_test(circuit: Circuit) -> bool:
     t.synth_1q_runs_pennylane()
     t.transpile()
     return True
+
+
+def pennylane_2q_run_roundtrip_unitary_test(_circuit: Circuit | None = None) -> bool:
+    if not _pennylane_available():
+        print("  (Pennylane absent : test roundtrip 2q ignoré.)")
+        return True
+    pair = (0, 1)
+    run = [Op(CX(), 0, 1), Op(RZ(0.33), 0), Op(RY(-0.17), 1), Op(CX(), 1, 0)]
+    u_before = compose_2q_run_unitary(run, pair)
+    run_after = synthesize_2q_run_via_pennylane(run, pair)
+    u_after = compose_2q_run_unitary(run_after, pair)
+    ref = np.argmax(np.abs(u_after))
+    phase = 1.0 if np.abs(u_after.flat[ref]) < 1e-12 else (u_before.flat[ref] / u_after.flat[ref])
+    return bool(np.allclose(u_before, phase * u_after, rtol=1e-7, atol=1e-7))
+
+
+def synth_2q_runs_pennylane_equiv_test(circuit: Circuit) -> bool:
+    if not _pennylane_available():
+        print("  (Pennylane absent : test synthèse 2q sur circuit ignoré.)")
+        return True
+    cq1 = circuit.to_qiskit()
+    t = Transpiler(circuit)
+    t.decompose()  # évite les portes >=3 qubits non gérées ici
+    t.synth_2q_runs_pennylane()
+    cq2 = t.get_circuit().to_qiskit()
+    return Operator(cq1).equiv(Operator(cq2))

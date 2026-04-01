@@ -13,6 +13,7 @@ from src.core.gate import (
 )
 from src.core.operation import Op
 from src.core.pennylane_one_qubit import synthesize_1q_run_via_pennylane
+from src.core.pennylane_two_qubit import synthesize_2q_run_via_pennylane
 from typing import Callable, List, Type
 from src.core.circuit import Circuit
 from src.utils.mapping import Mapping
@@ -274,6 +275,47 @@ class Transpiler:
                     curr = after
 
         self.circuit.ops = pcirc.to_oplist()
+        return self
+
+    def synth_2q_runs_pennylane(self, min_run_len: int = 2) -> "Transpiler":
+        """Synthèse locale 2q sur runs d'une paire fixe (1q sur la paire + 2q sur la paire)."""
+        old_ops = list(self.circuit.ops)
+        new_ops: list[Op] = []
+        i = 0
+        while i < len(old_ops):
+            op0 = old_ops[i]
+            if op0.get_gate().NQUBITS != 2:
+                new_ops.append(op0)
+                i += 1
+                continue
+
+            pair = tuple(op0.get_qubits())
+            pset = set(pair)
+            j = i
+            run: list[Op] = []
+            n2 = 0
+            while j < len(old_ops):
+                op = old_ops[j]
+                g = op.get_gate()
+                qs = op.get_qubits()
+                if g.NQUBITS > 2:
+                    break
+                if not set(qs).issubset(pset):
+                    break
+                if g.NQUBITS == 2 and set(qs) != pset:
+                    break
+                run.append(op)
+                if g.NQUBITS == 2:
+                    n2 += 1
+                j += 1
+
+            if len(run) >= min_run_len and n2 > 0:
+                new_ops.extend(synthesize_2q_run_via_pennylane(run, pair))
+            else:
+                new_ops.extend(run)
+            i = j
+
+        self.circuit.ops = self.circuit.ops.__class__(self.circuit.nbqubits, *new_ops)
         return self
 
 

@@ -173,32 +173,29 @@ class NextKQMR(IterQMR):
                 self.all_paths[(b, a)] = [pss.reverse() for pss in self.all_paths[(a, b)]]
 
 
-    def rec_search(self, iter_parallel: IterParallel, k: int, perm: Mapping) -> tuple[list[tuple[int, int]], list[tuple[int, int]], int]:
+    def rec_search(self, iter_parallel: IterParallel, k: int, perm: Mapping) -> tuple[list[PathSwapSave], int]:
+        """
+        Recursive routine made to explore upcoming layers.
+        :param iter_parallel: State of the search
+        :param k: Recurrence depth
+        :param perm: Permutation of the search
+        :return: List of PathSwapSave _and_ number of swaps inserted
+        """
         if k==0:
-            return [],[], 0
+            return [], 0
         w_gate = iter_parallel.get_next()
         if w_gate is None:
-            return [],[], 0
+            return [], 0
         explored_edges = {}
         a,b = perm[w_gate.qubits[0]], perm[w_gate.qubits[1]]
         for pss in self.all_paths[(a, b)]:
             permC = perm.copy()
             pss.apply_swaps(permC)
-            explored_edges[pss.edge_end] = self.rec_search(iter_parallel.copy(), k-1, permC)
-        best_edge = min(explored_edges, key=lambda e : explored_edges[e][2])
-        o_e, c_g, v = explored_edges[best_edge]
-        return [best_edge] + o_e, [(w_gate.qubits[0], w_gate.qubits[1])] + c_g, v + len(pss.swaps)
-
-
+            explored_edges[pss] = self.rec_search(iter_parallel.copy(), k-1, permC)
+        best_pss = min(explored_edges, key=lambda p : explored_edges[p][1])
+        lpss, v = explored_edges[best_pss]
+        return [best_pss] + lpss, v + len(best_pss.swaps)
 
     def calc_swaps(self, iter_parallel: IterParallel) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
-        fus_edge, gates, _ = self.rec_search(iter_parallel, self.K, Mapping(n=self.nbqubits))
-        lay_res = [(fus_edge[0], gates[0])]
-        swaps = []
-        for e,g in lay_res:
-            path0 = nx.shortest_path(self.topo, g[0], e[0])
-            path1 = nx.shortest_path(self.topo, g[1], e[1])
-            for path in [path0, path1]:
-                for i in range(len(path)-1):
-                    swaps.append((path[i], path[i+1]))
-        return swaps, [e for e,_ in lay_res]
+        lpss, _ = self.rec_search(iter_parallel, self.K, Mapping(n=self.nbqubits))
+        return lpss[0].swaps, [lpss[0].edge_end]

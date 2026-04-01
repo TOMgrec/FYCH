@@ -15,6 +15,50 @@ with open("resource/gateset/ibm.json") as f:
     IBM_JSON = json.load(f)
 
 
+def _parse_symbolic_param(expr: str, gate: 'Gate'):
+    """
+    Parse des expressions simples de paramètres dans les JSON de décomposition.
+    Exemples supportés: "pi", "-pi/4", "3*pi/2", "theta", "theta+pi", "phi+3*pi", "lam".
+    """
+    s = expr.strip().replace(" ", "")
+    if s == "theta":
+        return gate.theta
+    if s == "phi":
+        return gate.phi
+    if s == "lam":
+        return gate.lam
+    if s == "theta+pi":
+        return gate.theta + np.pi
+    if s == "phi+3pi" or s == "phi+3*pi":
+        return gate.phi + 3 * np.pi
+    if s == "pi":
+        return np.pi
+    if s == "-pi":
+        return -np.pi
+    if "pi" in s:
+        # Gestion simple de a*pi/b ou +/-pi/b
+        sign = -1.0 if s.startswith("-") else 1.0
+        t = s[1:] if s[:1] in "+-" else s
+        # "pi/4"
+        if t.startswith("pi/"):
+            return sign * np.pi / float(t.split("/", 1)[1])
+        # "3*pi/2" ou "3pi/2"
+        if "*pi/" in t:
+            a, b = t.split("*pi/", 1)
+            return sign * float(a) * np.pi / float(b)
+        if "pi/" in t:
+            a, b = t.split("pi/", 1)
+            a = a if a else "1"
+            return sign * float(a) * np.pi / float(b)
+        # "3*pi" ou "3pi"
+        if t.endswith("*pi"):
+            return sign * float(t[:-3]) * np.pi
+        if t.endswith("pi"):
+            a = t[:-2] or "1"
+            return sign * float(a) * np.pi
+    raise ValueError(f"Paramètre symbolique non supporté: {expr!r}")
+
+
 def decompose_gate_from_json(gate, qubits:list[int], base_data:dict) -> 'OpList':
     from src.core.operation import Op, OpList
     gate_data = base_data["conversion"].get(gate.GEN_NAME)
@@ -30,14 +74,8 @@ def decompose_gate_from_json(gate, qubits:list[int], base_data:dict) -> 'OpList'
 
         resolved_params = []
         for p in step["params"]:
-            if p == "theta":
-                resolved_params.append(gate.theta)
-            elif p == "theta+pi":
-                resolved_params.append(gate.theta + np.pi)
-            elif p == "phi+3pi":
-                resolved_params.append(gate.phi + 3*np.pi)
-            elif p == "lam":
-                resolved_params.append(gate.lam)
+            if isinstance(p, str):
+                resolved_params.append(_parse_symbolic_param(p, gate))
             else:
                 resolved_params.append(p)
 
@@ -285,6 +323,32 @@ class T(Gate):
         return np.array([[1, 0], [0, np.exp(1j * np.pi / 4)]], dtype=complex)
 
 
+class Tdg(Gate):
+    NQUBITS = 1
+    NAME = GEN_NAME = "Tdg"
+
+    def __init__(self):
+        pass
+    
+    def __str__(self):
+        return(self.NAME)
+
+    def is_clifford(self):
+        return False
+
+    def is_pauli(self):
+        return False
+
+    def nbqubits(self):
+        return self.NQUBITS
+
+    def to_qiskit(self, qubits, circuit):
+        circuit.tdg(qubits[0])
+
+    def unitary_matrix(self) -> np.ndarray:
+        return np.array([[1, 0], [0, np.exp(-1j * np.pi / 4)]], dtype=complex)
+
+
 class S(Gate):
 
     NQUBITS = 1
@@ -311,6 +375,31 @@ class S(Gate):
     def unitary_matrix(self) -> np.ndarray:
         return np.array([[1, 0], [0, 1j]], dtype=complex)
 
+
+class Sdg(Gate):
+    NQUBITS = 1
+    NAME = GEN_NAME = "Sdg"
+
+    def __init__(self):
+        pass
+    
+    def __str__(self):
+        return(self.NAME)
+
+    def is_clifford(self):
+        return True
+
+    def is_pauli(self):
+        return False
+
+    def nbqubits(self):
+        return self.NQUBITS
+
+    def to_qiskit(self, qubits, circuit):
+        circuit.sdg(qubits[0])
+
+    def unitary_matrix(self) -> np.ndarray:
+        return np.array([[1, 0], [0, -1j]], dtype=complex)
 
 class RZ(Gate):
     
@@ -522,6 +611,60 @@ class SWAP(Gate):
         )
 
 
+class Conditional(Gate):
+    # Valeur par défaut pour satisfaire la vérification de la métaclasse Gate.__init_subclass__
+    # La vraie valeur sera définie dans l'instance
+    NQUBITS = -1
+    NAME = GEN_NAME = "Conditional"
+
+    def __init__(self, base_gate: Gate):
+        self.base_gate = base_gate
+        self.NQUBITS = base_gate.NQUBITS + 1
+        self.NAME = f"C{self.base_gate.NAME}"
+        self.GEN_NAME = f"C{self.base_gate.GEN_NAME}"
+
+    def __str__(self):
+        return self.NAME
+
+    def is_pauli(self):
+        # Une porte contrôlée n'est jamais une pure matrice de Pauli
+        return False
+
+    def is_clifford(self):
+        # Dans le formalisme stabilisateur, une porte C(U) est de Clifford
+        # si et seulement si U est une porte de Pauli (ex: CX, CY, CZ).
+        return self.base_gate.is_pauli()
+
+    def nbqubits(self):
+        return self.NQUBITS
+
+    def to_qiskit(self, qubits: list[int], circuit: qk.QuantumCircuit):
+        # On crée un sous-circuit contenant uniquement la porte de base
+        sub_qc = qk.QuantumCircuit(self.base_gate.nbqubits())
+        self.base_gate.to_qiskit([0], sub_qc)
+
+        # On le convertit en gate et on ajoute 1 qubit de contrôle
+        c_gate = sub_qc.data[-1].operation.control(1)
+
+        # Le premier qubit de la liste 'qubits' est le contrôle, les suivants sont les cibles
+        circuit.append(c_gate, qubits)
+
+    def unitary_matrix(self) -> np.ndarray:
+        U = self.base_gate.unitary_matrix()
+        N = self.base_gate.nbqubits()
+
+        # Projecteurs sur le qubit de contrôle (0 ou 1)
+        P0 = np.array([[1, 0], [0, 0]], dtype=complex)
+        P1 = np.array([[0, 0], [0, 1]], dtype=complex)
+
+        # Matrice identité pour les qubits cibles
+        I_N = np.eye(2 ** N, dtype=complex)
+
+        # Convention Qiskit (Little-Endian) : le qubit de contrôle est à l'index 0 (à droite dans le produit tensoriel).
+        # U_c = (U ⊗ |1><1|) + (I_N ⊗ |0><0|)
+        return np.kron(U, P1) + np.kron(I_N, P0)
+
+
 # Portes à n>=3 qubits
 
 class CCX(Gate):
@@ -566,11 +709,13 @@ GATE_LOOKUP = {
     "Y": Y,
     "Z": Z,
     "T": T,
+    "Tdg": Tdg,
     "RZ": RZ,
     "RX": RX,
     "RY": RY,
     "U" : U,
     "CX": CX,
     "SWAP": SWAP,
-    "CCX" : CCX
+    "CCX" : CCX,
+    "Sdg": Sdg,
 }
