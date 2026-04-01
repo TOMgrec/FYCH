@@ -131,6 +131,7 @@ def synth_1q_runs_pennylane_equiv_test(circuit: Circuit) -> bool:
         return True
     cq1 = circuit.to_qiskit()
     t = Transpiler(circuit)
+    t.decompose()               # Sinon, problème avec la porte CCX à 3 qubits qui n'est pas prise en compte dans ParallelCircuit
     t.synth_1q_runs_pennylane()
     cq2 = t.get_circuit().to_qiskit()
     return Operator(cq1).equiv(Operator(cq2))
@@ -142,6 +143,7 @@ def parallel_conv_after_synth_test(circuit: Circuit) -> bool:
         print("  (Pennylane absent : test parallel après synth ignoré.)")
         return True
     t = Transpiler(circuit)
+    t.decompose()               # Sinon, problème avec la porte CCX à 3 qubits qui n'est pas prise en compte dans ParallelCircuit
     t.synth_1q_runs_pennylane()
     return valid_parallel_conv(t.get_circuit())
 
@@ -152,6 +154,7 @@ def transpile_chain_after_synth_test(circuit: Circuit) -> bool:
         print("  (Pennylane absent : test transpile après synth ignoré.)")
         return True
     t = Transpiler(circuit)
+    t.decompose()               # Sinon, problème avec la porte CCX à 3 qubits qui n'est pas prise en compte dans ParallelCircuit
     t.synth_1q_runs_pennylane()
     t.transpile()
     return True

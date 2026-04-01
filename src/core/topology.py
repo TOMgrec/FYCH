@@ -3,6 +3,28 @@ import matplotlib.pyplot as plt
 
     
 
+# Topologies génériques utilisées par les benchmarks/stats
+def gen_topo_lin(nbqubits: int) -> nx.Graph:
+    """Generate a linear topology graph."""
+    topo_lin = nx.Graph()
+    topo_lin.add_edges_from([(i, i + 1) for i in range(nbqubits - 1)])
+    return topo_lin
+
+
+def gen_topo_ring(nbqubits: int) -> nx.Graph:
+    """Generate a ring topology graph."""
+    topo_ring = nx.Graph()
+    topo_ring.add_edges_from([(i, (i + 1) % nbqubits) for i in range(nbqubits)])
+    return topo_ring
+
+
+def gen_topo_ring_and3s(nbqubits: int) -> nx.Graph:
+    """Generate a ring topology graph with extra +3 links."""
+    topo_ring = gen_topo_ring(nbqubits)
+    topo_ring.add_edges_from([(i, (i + 3) % nbqubits) for i in range(0, nbqubits, 3)])
+    return topo_ring
+
+
 # fonction qui construit la topologie de la puce la plus récente d'IBM : grille 2D de 120 qubits, 218 arêtes
 
 def set_nighthawk():

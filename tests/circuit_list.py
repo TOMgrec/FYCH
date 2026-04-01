@@ -28,7 +28,7 @@ CIRCUITS.append({"name": "Test Circuit 1", "circuit": circuit1, "code": "1"})
 topo_graph2 = nx.Graph()
 topo_graph2.add_edges_from([(0,1), (1,2), (2,3), (3,4), (4,0), (1,3)])
 circuit2 = Circuit(5, topo_graph2)
-# circuit2.add_op(CCX, 0, 1, 2)
+circuit2.add_op(CCX, 0, 1, 2)
 circuit2.add_op(H, 3)
 circuit2.add_op(CX, 2, 4)
 circuit2.add_op(SWAP, 1, 4)
@@ -55,7 +55,7 @@ CIRCUITS.append({"name": "Test Circuit 3", "circuit": circuit3, "code": "3"})
 
 # Circuit de test 4 : circuit de grande taille avec toutes les opérations vues jusqu'ici
 
-gates = [H, X, SX, Y, Z, T, CX, SWAP]
+gates = [H, X, SX, Y, Z, T, CX, SWAP, CCX]
 
 rd.seed(42)
 n = rd.choice(range(4, 10))    # entre 5 et 10 qubits

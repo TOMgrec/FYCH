@@ -5,34 +5,13 @@ import random as rd
 import concurrent.futures
 from src.core.transpiler import Transpiler
 from src.core.circuit import Circuit
+from src.core.topology import gen_topo_lin, gen_topo_ring, gen_topo_ring_and3s
 from datetime import datetime
 from typing import List, Dict, Callable, Any, TypedDict
 from src.core.gate import *
 from src.utils.metrics import METRICS
 from src.remapping.hail import HailQMR, hail_mapping, Mapping
 from src.remapping.swap import NextKQMR, SimpleQMR, TimeOrderer
-
-
-# --- Fonctions de génération --- #
-
-def gen_topo_lin(nbqubits: int) -> nx.Graph:
-    """Generate a linear topology graph"""
-    topo_lin = nx.Graph()
-    topo_lin.add_edges_from([(i, i+1) for i in range(nbqubits-1)])   # topologie linéaire
-    return topo_lin
-
-def gen_topo_ring(nbqubits: int) -> nx.Graph:
-    """Generate a ring topology graph"""
-    topo_circ = nx.Graph()
-    topo_circ.add_edges_from([(i, (i+1) % nbqubits) for i in range(nbqubits-1)])   # topologie circulaire
-    return topo_circ
-
-def gen_topo_ring_and3s(nbqubits: int) -> nx.Graph:
-    """Generate a ring topology graph"""
-    topo_ring = nx.Graph()
-    topo_ring.add_edges_from([(i, (i+1) % nbqubits) for i in range(nbqubits-1)])   # topologie circulaire
-    topo_ring.add_edges_from([(i, (i+3) % nbqubits) for i in range(0, nbqubits-1, 3)])   # topologie circulaire avec 3 qubit en plus pour les 3s
-    return topo_ring
 
 
 def generate_circuit(nbqubits: int, ngates: int, gates = [H, Z, SX, CX], topo_gen: Callable[[int], nx.Graph] = gen_topo_lin, seed = None):
@@ -181,7 +160,6 @@ class BenchmarkSuite:
         c_name = circ_info["name"]
         category = circ_info["category"]
         original_circuit = circ_info["circuit"]
-
         # 3.1 Métriques AVANT
         qiskit_before = original_circuit.to_qiskit()
         metrics_before = {m["name"]: m["metric"](qiskit_before) for m in self.metrics}
@@ -220,7 +198,7 @@ class BenchmarkSuite:
     def _export_logs(self):
         """Génère le fichier texte détaillé (équivalent à ton code actuel)."""
         log_path = os.path.join(self.output_dir, f"circuits.log")
-        with open(log_path, "w") as f:
+        with open(log_path, "w", encoding="utf-8") as f:
             f.write(f"=== BENCHMARK SUITE : {self.name} ===\n")
             f.write(f"Date : {self.timestamp}\n\n")
             
