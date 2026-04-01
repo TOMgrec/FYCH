@@ -22,6 +22,8 @@
 Les mappings sont des listes de taille n qui donnent la transformation : [qubits logique] -> [qubits physique].
 """
 
+from typing import Callable
+
 from src.core.parallel_circuit import IterParallel, NaifLayerOrderer, ParallelCircuit
 from src.core.circuit import Circuit, Op
 import networkx as nx
@@ -30,7 +32,7 @@ from src.utils.mapping import Mapping
 from src.remapping.swap import IterQMR, TimeOrderer
 
 from itertools import permutations
-
+import itertools
 
 
 
@@ -97,9 +99,18 @@ def swaps_to_perm(circuit: Circuit, li: list[tuple[int, int]]):
 
 
 class HailQMR(IterQMR):
-    def __init__(self, circuit, layer_orderer):
+    def __init__(self, circuit, layer_orderer, depth=3, long=3, weight_func: Callable[[int], float] = None, pw=0.45):
         super().__init__(circuit, layer_orderer)
         self.counter = 0
+        self.depth = depth
+        self.long = long
+        self.dist_matrix = dict(nx.all_pairs_shortest_path_length(self.topo))
+        self.topo_diameter = nx.diameter(self.topo)
+        if weight_func is None:
+            self.weight_func = lambda i:  i**pw
+        else:
+            self.weight_func = weight_func
+
 
     def get_executable2q(self, permu: Mapping) -> list[tuple[int, int]]:
         layers = self.iter_parallel.get_all_layers()
@@ -116,52 +127,60 @@ class HailQMR(IterQMR):
         #print("executable 2q gates : ", li_exe2q)
         return li_exe2q
     
-    def get_bests_sw(self) -> tuple[list[tuple[list, list]], float]:
-        """"détermine les listes de swaps les plus efficaces"""
-        #allisw = swaps_li(self.ref_circuit)
-        allisw = swaps_li2(self.pre_calc_edges(self.iter_parallel.get_all_layers()))
-        avg = 0
-        res = []
-        for e in allisw :
-            #print("swap list : ",e)
-            permu = Mapping(n = self.nbqubits)
-            nb = len(e)
-            for g in e:
-                #print("gates : ", g)
-                permu.add_swap(g[0], g[1])
-            li_ex = self.get_executable2q(permu.inv())
-            if len(li_ex)/nb > avg :
-                avg = len(li_ex)/nb
-                res = [(e, li_ex)]
-            elif len(li_ex)/nb == avg :
-                res.append((e, li_ex))
-        #print("meilleure moyenne :",avg,"res:", res)
-        #print("meilleur swaps list (pre-process) : ", res)
-        return res, avg
-    
-    def post_processing(self, li):
-        """choisit parmi les listes de swaps les plus efficaces la meilleure heuristiquement"""
-        val = 0
-        d = nx.diameter(self.topo)
+
+    def get_bests_sw(self):
+        # --- PRÉ-CALCULS (pour la performance) ---
+        raw_edges = self.pre_calc_edges(self.iter_parallel.get_all_layers())
         layers = self.iter_parallel.get_all_layers()
-        res = ([], [])
-        for e in li:
-            tv = 0
-            #print("val :", val)
-            permu = Mapping(n = self.nbqubits)
-            for g in e[0]:
+        
+        # --- VARIABLES DE SUIVI (Online Algorithm) ---
+        best_avg = 0.0
+        best_heuristic = 0.0
+        final_res = ([], []) # Garde uniquement la meilleure (swap_list, executable_gates)
+
+        # Utilisation du générateur pour ne pas charger les combinaisons en RAM
+        for e in self.swaps_li_gen(raw_edges):
+            nb = len(e)
+            if nb == 0: continue
+
+            # 1. Calcul du Mapping et de l'Exécutabilité
+            permu = Mapping(n=self.nbqubits)
+            for g in e:
                 permu.add_swap(g[0], g[1])
-            for i in range(len(layers)):
-                #print("longeur layer :", len(layers))
-                for o in layers[i]:
-                    #print("gate : ", o.qubits[0], o.qubits[1], "permute : ", permu[o.qubits[0]], permu[o.qubits[1]])
-                    tv += (len(layers) - i) * (d + 1 - nx.shortest_path_length(self.topo, source=o.qubits[0], target=o.qubits[1]))
-                    #print("tv :", tv)
-            if tv > val :
-                tv = val
-                res = e
-        #print("meilleur swap list (post-process) : ", res)
-        return res
+            
+            permu_inv = permu.inv()
+            li_ex = self.get_executable2q(permu_inv)
+            current_avg = len(li_ex) / nb
+
+            # --- LOGIQUE DE SÉLECTION ---
+            # Si le score moyen est inférieur au meilleur, on ignore direct
+            if current_avg < best_avg:
+                continue
+            
+            # Calcul de l'heuristique (uniquement si on a un candidat sérieux)
+            current_h = 0
+            for i, layer in enumerate(layers):
+                weight = self.weight_func(len(layers) - i)  # Poids quadratique décroissant pour les layers plus tôt
+                for gate in layer:
+                    u, v = gate.qubits
+                    # Utilisation du pré-calcul des distances
+                    d = self.dist_matrix[permu_inv[u]][permu_inv[v]]
+                    current_h += weight * (self.topo_diameter + 1 - d)
+
+            # Mise à jour si :
+            # A) Meilleur average trouvé
+            # B) Même average mais meilleure heuristique
+            if current_avg > best_avg:
+                best_avg = current_avg
+                best_heuristic = current_h
+                final_res = (e, li_ex)
+                
+            elif current_avg == best_avg:
+                if current_h > best_heuristic:
+                    best_heuristic = current_h
+                    final_res = (e, li_ex)
+
+        return final_res, best_avg
 
 
     def calc_swaps(self, iter_parallel):
@@ -173,65 +192,54 @@ class HailQMR(IterQMR):
         else :
             li_cand, avg = self.get_bests_sw()
             if len(li_cand) > 0  and avg > 0:
-                return self.post_processing(li_cand)
+                # print("there is candidate swaps, average : ", avg, "list : ", li_cand)
+                return li_cand
             else :
                 self.counter += 1
                 layers = iter_parallel.get_all_layers()
-                min = nx.diameter(self.topo) + 1
+                min = self.topo_diameter + 1
                 prov = []
                 for o in layers[0]:
-                    d = nx.shortest_path_length(self.topo, source=o.qubits[0], target=o.qubits[1])
+                    d = self.dist_matrix[o.qubits[0]][o.qubits[1]]
                     if d < min :
                         min = d
                         prov = [o.qubits[0], o.qubits[1]]
                 path = nx.shortest_path(self.topo, source=prov[0], target=prov[1])
                 return ([(path[0], path[1])], [])
             
+    
     def pre_calc_edges(self, layers: list[list[Op]])->list[tuple[int, int]]:
-        """Calcule la liste des arêtes impliquées dans les portes 2q du circuit"""
+        """Calcule la liste des arêtes impliquées dans les portes 2q du circuit sur les depth premières layers"""
         edges = []
-        if len(layers) == 0:
-            return edges
-        if len(layers) == 1:
-            for op in layers[0]:
+        for i in range(min(self.depth, len(layers))):
+            for op in layers[i]:
                 if len(op.qubits) == 2:
                     for e in self.topo.neighbors(op.qubits[0]) :
                         edges.append((op.qubits[0], e))
                     for e in self.topo.neighbors(op.qubits[1]) :
                         edges.append((op.qubits[1], e))
-            return edges
-        if len(layers) == 2:
-            for op in layers[0] + layers[1]:
-                if len(op.qubits) == 2:
-                    for e in self.topo.neighbors(op.qubits[0]) :
-                        edges.append((op.qubits[0], e))
-                    for e in self.topo.neighbors(op.qubits[1]) :
-                        edges.append((op.qubits[1], e))
-            return edges
-        for op in layers[0] + layers[1] + layers[2]:
-            if len(op.qubits) == 2:
-                for e in self.topo.neighbors(op.qubits[0]) :
-                    edges.append((op.qubits[0], e))
-                for e in self.topo.neighbors(op.qubits[1]) :
-                    edges.append((op.qubits[1], e))
         return edges
-            
+    
+#TODO: rendre swaps_li modulable pour fine-tuning (longueur des listes de swaps, etc). Aussi, éviter les doublons.
+    def swaps_li_gen(self, edges: list[tuple[int, int]]):
+        """
+        Générateur modulable de séquences de swaps.
+        - Normalise (i, j) et (j, i) pour éviter les doublons.
+        - Utilise yield pour économiser la RAM.
+        - Filtre les répétitions inutiles successives.
+        """
+        # 1. Normalisation et suppression des doublons d'arêtes
+        # On trie chaque tuple interne et on utilise un set
+        unique_edges = sorted(list({tuple(sorted(e)) for e in edges}))
 
+        for r in range(1, self.long + 1):
+            # product gère l'ordre et les répétitions (ex: A, B, A)
+            for seq in itertools.product(unique_edges, repeat=r):
+                # OPTIMISATION : On ignore si deux swaps identiques se suivent
+                # car Swap(i,j) suivi de Swap(i,j) = Identité (ne sert à rien)
+                if any(seq[i] == seq[i+1] for i in range(len(seq) - 1)):
+                    continue
+                
+                yield list(seq)
 
-
-
-def swaps_li2(edges: list[tuple[int, int]])->list[list[tuple[int, int]]]:
-    """Calcule toutes les listes de au plus 3 swaps possibles et renvoie une liste de liste de tuples"""
-    li_swaps = []
-    for (i,j) in edges:
-        li_swaps.append([(i, j)])
-    n1 = len(li_swaps)
-    for i in range(n1):
-        for j in range(n1):
-            li_swaps.append([li_swaps[i][0], li_swaps[j][0]])
-    n2 = len(li_swaps)
-    for i in range(n1):
-        for j in range(n1, n2):
-            li_swaps.append([li_swaps[i][0], li_swaps[j][0], li_swaps[j][1]])
-    return li_swaps
 
