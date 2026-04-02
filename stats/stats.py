@@ -161,6 +161,7 @@ class BenchmarkSuite:
         c_name = circ_info["name"]
         category = circ_info["category"]
         original_circuit = circ_info["circuit"]
+
         # 3.1 Métriques AVANT
         qiskit_before = original_circuit.to_qiskit()
         metrics_before = {m["name"]: m["metric"](qiskit_before) for m in self.metrics}

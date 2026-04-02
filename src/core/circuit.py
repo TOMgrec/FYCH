@@ -4,9 +4,12 @@ from qiskit.quantum_info import Operator
 from src.core.gate import *
 from src.core.operation import *
 from src.utils.mapping import Mapping
+import logging
 import networkx as nx
 import qiskit as qk
 import sys
+
+logger = logging.getLogger(__name__)
 
 class Circuit:
     """ 
@@ -35,7 +38,7 @@ class Circuit:
         return self.ops
 
     def print_ops(self):
-        print(self.ops)
+        logger.debug(str(self.ops))
 
     def to_qiskit(self) -> qk.QuantumCircuit:
         circuit = qk.QuantumCircuit(self.nbqubits)

@@ -16,3 +16,4 @@ log.txt
 */log.txt
 /resource/QASMBench/small/
 /stats/results/
+/results/*

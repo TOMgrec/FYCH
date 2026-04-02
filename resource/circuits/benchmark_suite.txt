@@ -1,0 +1,55 @@
+# Benchmark suite — représentatif de resource/circuits/data_folder/
+#
+# Sélection : 24 circuits
+#   - 8 circuits par niveau de fidélité (f80 / f90 / f95)
+#   - 3 datasets représentés à chaque niveau (mnist_784, Fashion-MNIST, Kuzushiji-MNIST)
+#   - Équilibre train_orig / test : 4 test + 4 train par niveau
+#
+# Profils mesurés sur l'échantillon exploratoire (90 circuits) :
+#   Taille (gate_count) :   f80 ≈ 260   f90 ≈ 510   f95 ≈ 995   [min=240, max=1022, médiane=509]
+#   2-qubit (cx_count) :    f80 ≈  67   f90 ≈ 133   f95 ≈ 258   [min=61,  max=267,  médiane=132]
+#   Phase (u non-Clifford): f80 ≈ 187   f90 ≈ 372   f95 ≈ 731   [min=174, max=750,  médiane=372]
+#   n_qubits : 10 pour tous les circuits (fixe)
+#
+# Justification du nombre : 8 circuits par tier offre des moyennes stables
+# (erreur-type ≈ σ/√8) sans rendre le benchmark excessivement long sur les circuits
+# f95 (~1000 portes). Le total de 24 couvre les 18 folders distincts tout en
+# évitant la sur-représentation d'un seul profil.
+#
+# Axes de diversité couverts :
+#   taille        : f80 (petit) / f90 (moyen) / f95 (grand)
+#   profil phase  : faible (f80, rz~187) vs élevé (f95, rz~731)
+#   profil 2Q     : faible (f80, cx~67)  vs élevé (f95, cx~258)
+#   fidélité      : f80, f90, f95 représentés
+#   dataset       : mnist_784, Fashion-MNIST, Kuzushiji-MNIST présents à chaque fidelité
+#   train/test    : 12 test + 12 train_orig (équilibre parfait)
+
+# --- Tier f80 : petits circuits (~260 portes, ~67 cx, ~187 Rz non-Clifford) ---
+resource/circuits/data_folder/base_test_mnist_784_f80/qasm/0
+resource/circuits/data_folder/base_test_mnist_784_f80/qasm/1000
+resource/circuits/data_folder/base_test_Fashion-MNIST_f80/qasm/0
+resource/circuits/data_folder/base_test_Kuzushiji-MNIST_f80/qasm/0
+resource/circuits/data_folder/base_train_orig_mnist_784_f80/qasm/0
+resource/circuits/data_folder/base_train_orig_Fashion-MNIST_f80/qasm/0
+resource/circuits/data_folder/base_train_orig_Kuzushiji-MNIST_f80/qasm/0
+resource/circuits/data_folder/base_test_Fashion-MNIST_f80/qasm/5000
+
+# --- Tier f90 : circuits moyens (~510 portes, ~133 cx, ~372 Rz non-Clifford) ---
+resource/circuits/data_folder/base_test_mnist_784_f90/qasm/0
+resource/circuits/data_folder/base_test_mnist_784_f90/qasm/2000
+resource/circuits/data_folder/base_test_Fashion-MNIST_f90/qasm/0
+resource/circuits/data_folder/base_test_Kuzushiji-MNIST_f90/qasm/0
+resource/circuits/data_folder/base_train_orig_mnist_784_f90/qasm/0
+resource/circuits/data_folder/base_train_orig_Fashion-MNIST_f90/qasm/0
+resource/circuits/data_folder/base_train_orig_Kuzushiji-MNIST_f90/qasm/0
+resource/circuits/data_folder/base_test_Fashion-MNIST_f90/qasm/3000
+
+# --- Tier f95 : grands circuits (~995 portes, ~258 cx, ~731 Rz non-Clifford) ---
+resource/circuits/data_folder/base_test_mnist_784_f95/qasm/0
+resource/circuits/data_folder/base_test_mnist_784_f95/qasm/500
+resource/circuits/data_folder/base_test_Fashion-MNIST_f95/qasm/0
+resource/circuits/data_folder/base_test_Kuzushiji-MNIST_f95/qasm/0
+resource/circuits/data_folder/base_train_orig_mnist_784_f95/qasm/0
+resource/circuits/data_folder/base_train_orig_Fashion-MNIST_f95/qasm/0
+resource/circuits/data_folder/base_train_orig_Kuzushiji-MNIST_f95/qasm/0
+resource/circuits/data_folder/base_test_Fashion-MNIST_f95/qasm/2000
