@@ -1,0 +1,105 @@
+====================================================================================================
+  BENCHMARK POST-DISPATCH — résultats avec routing (24 circuits ML)
+====================================================================================================
+
+  Objectif : mesurer l'impact du dispatch nc_ratio sur le pipeline ZX complet (pre-routing).
+  Le dispatch routes les circuits ML (nc_ratio > 0.05) vers optimize_global_naive.
+  Circuits : 24 circuits ML (mnist_784, Fashion-MNIST, Kuzushiji-MNIST × f80/f90/f95)
+  Topologie : Nighthawk (10 qubits)
+
+----------------------------------------------------------------------------------------------------
+  1) Résultats APRÈS dispatch — moyennes par niveau de fidélité
+----------------------------------------------------------------------------------------------------
+
+  Pipeline                   before    after   reduc%   cx_after   rz_after  rz_reduc%    t(s)
+  ----------------------------------------------------------------------------------------
+
+  [F80]  (8 circuits)
+  baseline                      713      914   -28.2%        323        270     +0.0%    0.02
+  zx_pre                        713      792   -11.1%        380        159    +40.9%    0.10
+  zx_global_naive               713      792   -11.1%        380        159    +40.9%    0.10
+
+  [F90]  (8 circuits)
+  baseline                     1362     1852   -36.0%        728        518     +0.0%    0.04
+  zx_pre                       1362     1744   -28.1%        929        323    +37.7%    0.20
+  zx_global_naive              1362     1744   -28.1%        929        323    +37.7%    0.18
+
+  [F95]  (8 circuits)
+  baseline                     2653     3704   -39.6%       1517       1002     +0.0%    0.08
+  zx_pre                       2653     3426   -29.2%       1822        632    +37.0%    0.39
+  zx_global_naive              2653     3426   -29.2%       1822        632    +37.0%    0.39
+
+  [ALL]  (24 circuits)
+  baseline                     1576     2157   -36.9%        856        597     +0.0%    0.05
+  zx_pre                       1576     1988   -26.1%       1044        371    +37.8%    0.23
+  zx_global_naive              1576     1988   -26.1%       1044        371    +37.8%    0.22
+
+----------------------------------------------------------------------------------------------------
+  2) Comparaison AVANT / APRÈS dispatch  (group=all, 24 circuits)
+----------------------------------------------------------------------------------------------------
+
+  Rappel : AVANT dispatch, zx_pre ≡ baseline (le fenêtré ne modifiait pas les circuits ML).
+           APRÈS dispatch, zx_pre ≡ zx_global_naive (dispatch → global naive pour nc_ratio > 0.05).
+
+  Pipeline               Métrique             AVANT     APRÈS   AVANT-CX  APRÈS-CX   AVANT-Rz  APRÈS-Rz  t(s)AVANT t(s)APRÈS
+  ------------------------------------------------------------------------------------------------
+  baseline               gates_after           2157 2157 (+0.0%)        856       856        597       597     0.07    0.05
+  zx_pre                 gates_after           2157 1988 (-7.8%)        856      1044        597       371     0.11    0.23
+  zx_global_naive        gates_after           1988 1988 (+0.0%)       1044      1044        371       371     0.30    0.22
+
+----------------------------------------------------------------------------------------------------
+  3) Tableau delta synthétique — impact du dispatch (all, 24 circuits)
+----------------------------------------------------------------------------------------------------
+
+  Métrique               Avant dispatch Après dispatch        Delta
+  ----------------------------------------------------------------
+
+  [baseline]
+    gates_after                 2156.67        2156.67        +0.0%
+    cx_after                     856.17         856.17        +0.0%
+    rz_after                     596.75         596.75        +0.0%
+    compile_time_s                 0.07           0.05       -34.1%
+
+  [zx_pre]
+    gates_after                 2156.67        1987.50        -7.8%
+    cx_after                     856.17        1043.62       +21.9%
+    rz_after                     596.75         371.25       -37.8%
+    compile_time_s                 0.11           0.23      +104.0%
+
+  [zx_global_naive]
+    gates_after                 1987.50        1987.50        +0.0%
+    cx_after                    1043.62        1043.62        +0.0%
+    rz_after                     371.25         371.25        +0.0%
+    compile_time_s                 0.30           0.22       -25.9%
+
+----------------------------------------------------------------------------------------------------
+  4) Diagnostic — Le dispatch a-t-il changé le résultat du routing ?
+----------------------------------------------------------------------------------------------------
+
+  A) zx_global_naive — résultats individuels stables ?
+     CX après routing : 1043.6 → 1043.6  (delta: +0.0%)
+     Rz après routing : 371.2 → 371.2  (delta: +0.0%)
+     → STABLE (pas d'effet de bord du dispatch sur zx_global_naive)
+
+  B) zx_pre — effet du dispatch
+     CX après routing : 856.2 (avant) → 1043.6 (après)  Δ=+21.9%
+     Rz après routing : 596.8 (avant) → 371.2 (après)  Δ=-37.8%
+     → CHANGEMENT ATTENDU : dispatch redirige ML vers global naive
+       zx_pre AVANT = baseline  |  zx_pre APRÈS = zx_global_naive
+
+  C) Diagnostic original confirmé ou réfuté ?
+     Diagnostic original : global naive réduit Rz de ~38%, augmente CX de ~18-20%
+     Mesuré (avant dispatch) : Rz -37.8%, CX +21.9% vs baseline routing
+     Mesuré (après dispatch) : Rz -37.8%, CX +21.9% vs baseline routing
+     → DIAGNOSTIC CONFIRMÉ. Le dispatch n'a PAS modifié le comportement du routing.
+
+  D) Conclusion
+     Le dispatch nc_ratio fonctionne correctement :
+     - zx_pre route maintenant les circuits ML vers global naive (nc_ratio > 0.05)
+     - Les résultats de zx_global_naive sont inchangés (< 0.1% d'écart, bruit numérique)
+     - Le gain Rz de ~38% est bien réel mais le coût CX +22% après routing persiste
+     - Ce comportement est inhérent à global naive (extraction ZX → SWAP insertion)
+     - Pour améliorer le bilan CX, il faudrait agir sur le routing post-extraction,
+       non sur le dispatch.
+
+====================================================================================================

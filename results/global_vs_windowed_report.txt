@@ -1,0 +1,213 @@
+==============================================================================================================
+BENCHMARK : GLOBAL ZX vs FENETRE ZX  (sans routing)
+==============================================================================================================
+
+==============================================================================================================
+A) TABLEAU COMPARATIF PAR CIRCUIT
+==============================================================================================================
+  Circuit                                      q g_init   nc% | A_wind     t | B_glob     t | C_gopt     t
+  ------------------------------------------------------------------------------------------------------------
+  CT/Arithmetic_and_Toffoli/barenco_tof_10_before  19    501  0.45 |    463  0.10 |    858  0.23 |    562  0.25
+  CT/Arithmetic_and_Toffoli/barenco_tof_3_before   5     67  0.42 |     64  0.03 |    116  0.01 |     90  0.02
+  CT/Arithmetic_and_Toffoli/barenco_tof_4_before   7    129  0.43 |    121  0.05 |    255  0.02 |    209  0.05
+  CT/Arithmetic_and_Toffoli/barenco_tof_5_before   9    191  0.44 |    178  0.05 |    335  0.04 |    232  0.09
+  CT/Arithmetic_and_Toffoli/csla_mux_3_original_before  15    194  0.36 |    197  0.05 |    584  0.05 |    556  0.45
+  CT/Arithmetic_and_Toffoli/csum_mux_9_corrected_before  30    459  0.43 |    447  0.08 |   1132  0.23 |    628  0.25
+  CT/Arithmetic_and_Toffoli/gf2^4_mult_before  12    246  0.46 |    233  0.06 |    945  0.07 |    554  0.09
+  CT/Arithmetic_and_Toffoli/gf2^5_mult_before  15    374  0.47 |    353  0.08 |   1226  0.13 |    554  0.13
+  CT/Arithmetic_and_Toffoli/gf2^6_mult_before  18    528  0.48 |    497  0.09 |   2257  0.22 |   2275  0.26
+  CT/Arithmetic_and_Toffoli/gf2^7_mult_before  21    708  0.48 |    665  0.11 |   3109  0.46 |   3136  0.44
+  CT/Arithmetic_and_Toffoli/mod5_4_before      5     71  0.39 |     68  0.03 |     77  0.01 |     44  0.02
+  CT/Arithmetic_and_Toffoli/mod_mult_55_before   9    140  0.35 |    135  0.05 |    348  0.03 |    198  0.10
+  CT/Arithmetic_and_Toffoli/mod_red_21_before  11    304  0.39 |    285  0.07 |    596  0.08 |    475  0.23
+  CT/Arithmetic_and_Toffoli/qcla_adder_10_before  36    579  0.41 |    542  0.10 |   1363  0.71 |    906  0.75
+  CT/Arithmetic_and_Toffoli/qcla_com_7_before  24    483  0.42 |    444  0.08 |    861  0.49 |    535  0.52
+  CT/Arithmetic_and_Toffoli/rc_adder_6_before  14    230  0.33 |    214  0.06 |    491  0.07 |    346  0.19
+  CT/Arithmetic_and_Toffoli/tof_10_before     19    306  0.39 |    290  0.06 |    668  0.15 |    437  0.49
+  CT/Arithmetic_and_Toffoli/tof_3_before       5     54  0.39 |     52  0.02 |    100  0.01 |     82  0.02
+  CT/Arithmetic_and_Toffoli/tof_4_before       7     90  0.39 |     86  0.03 |    164  0.02 |    119  0.04
+  CT/Arithmetic_and_Toffoli/tof_5_before       9    126  0.39 |    120  0.04 |    227  0.02 |    176  0.06
+  CT/Arithmetic_and_Toffoli/vbe_adder_3_before  10    156  0.45 |    139  0.05 |    233  0.03 |    202  0.07
+  CT/Fast/Adder8_before                       23    593  0.45 |    555  0.12 |    625  0.60 |    554  0.94
+  CT/Fast/QFT16_before                        16    603  0.57 |    603  0.07 |   1103  0.18 |    611  0.20
+  CT/Fast/QFT8_before                          8    157  0.54 |    136  0.09 |    338  0.02 |    180  0.04
+  CT/Fast/QFTAdd8_before                      16    493  0.51 |    493  0.07 |    873  0.14 |    556  0.15
+  CT/Fast/barenco_tof_10_before               19    501  0.45 |    463  0.11 |    858  0.28 |    562  0.25
+  CT/Fast/barenco_tof_3_before                 5     67  0.42 |     64  0.05 |    116  0.01 |     90  0.02
+  CT/Fast/barenco_tof_4_before                 7    129  0.43 |    121  0.06 |    255  0.02 |    209  0.05
+  CT/Fast/barenco_tof_5_before                 9    191  0.44 |    178  0.05 |    335  0.04 |    232  0.08
+  CT/Fast/csla_mux_3_original_before          15    194  0.36 |    197  0.11 |    584  0.05 |    668  0.41
+  CT/Fast/csum_mux_9_corrected_before         30    459  0.43 |    447  0.10 |   1132  0.23 |    628  0.25
+  CT/Fast/gf2^4_mult_before                   12    246  0.46 |    233  0.10 |    945  0.08 |    554  0.10
+  CT/Fast/gf2^5_mult_before                   15    374  0.47 |    353  0.08 |   1226  0.12 |    554  0.14
+  CT/Fast/gf2^6_mult_before                   18    528  0.48 |    497  0.10 |   2257  0.24 |   2275  0.24
+  CT/Fast/gf2^7_mult_before                   21    708  0.48 |    665  0.11 |   3109  0.44 |   3136  0.44
+  CT/Fast/mod5_4_before                        5     71  0.39 |     68  0.05 |     77  0.01 |     44  0.02
+  CT/Fast/mod_mult_55_before                   9    140  0.35 |    135  0.09 |    348  0.03 |    179  0.08
+  CT/Fast/mod_red_21_before                   11    304  0.39 |    285  0.12 |    596  0.08 |    475  0.21
+  CT/Fast/qcla_adder_10_before                36    579  0.41 |    542  0.15 |   1363  0.84 |    906  0.83
+  CT/Fast/qcla_com_7_before                   24    483  0.42 |    444  0.13 |    861  0.52 |    535  0.47
+  CT/Fast/rc_adder_6_before                   14    230  0.33 |    214  0.09 |    491  0.07 |    346  0.19
+  CT/Fast/tof_10_before                       19    306  0.39 |    290  0.07 |    668  0.21 |    437  0.42
+  CT/Fast/tof_3_before                         5     54  0.39 |     52  0.04 |    100  0.01 |     82  0.02
+  CT/Fast/tof_4_before                         7     90  0.39 |     86  0.04 |    164  0.02 |    119  0.04
+  CT/Fast/tof_5_before                         9    126  0.39 |    120  0.05 |    227  0.02 |    176  0.06
+  CT/Fast/vbe_adder_3_before                  10    156  0.45 |    139  0.11 |    233  0.03 |    202  0.08
+  CT/QFT_and_Adders/Adder8_before             23    593  0.45 |    555  0.09 |    625  0.57 |    554  1.15
+  CT/QFT_and_Adders/QFT16_before              16    603  0.57 |    504  0.11 |   1103  0.16 |    611  0.18
+  CT/QFT_and_Adders/QFT8_before                8    157  0.54 |    136  0.05 |    338  0.02 |    180  0.03
+  CT/QFT_and_Adders/QFTAdd8_before            16    493  0.51 |    451  0.17 |    873  0.13 |    556  0.15
+  ML/data_folder/0                            10   2611  0.39 |   2611  0.01 |   1783  0.26 |   1825  0.26
+  ML/data_folder/1000                         10    749  0.38 |    749  0.01 |    448  0.06 |    476  0.06
+  ML/data_folder/2000                         10   2617  0.38 |   2617  0.01 |   1860  0.25 |   1881  0.28
+  ML/data_folder/3000                         10   1390  0.38 |   1390  0.00 |    971  0.11 |   1003  0.12
+  ML/data_folder/500                          10   2699  0.38 |   2699  0.02 |   1959  0.24 |   2011  0.24
+  ML/data_folder/5000                         10    701  0.36 |    701  0.02 |    495  0.05 |    506  0.05
+
+==============================================================================================================
+B) SYNTHESE AGREGEE PAR SOUS-CATEGORIE
+==============================================================================================================
+
+  [CT_large] (24 circuits)
+  Pipeline         g_before  g_after  reduc%  2q_aft rz_nc_aft  t_avg  t_med   ok
+  --------------------------------------------------------------------------------
+  A_windowed          494.2    463.9    6.1%   190.0     199.9   0.10   0.10  24/24
+  B_global            494.2   1222.6 -147.4%   363.2     124.7   0.31   0.23  24/24
+  C_global_opt        494.2    935.8  -89.3%   380.8     116.2   0.39   0.25  24/24
+
+  [CT_medium] (18 circuits)
+  Pipeline         g_before  g_after  reduc%  2q_aft rz_nc_aft  t_avg  t_med   ok
+  --------------------------------------------------------------------------------
+  A_windowed          174.3    163.7    6.1%    63.9      62.3   0.07   0.06  18/18
+  B_global            174.3    417.3 -139.4%   103.8      45.8   0.04   0.03  18/18
+  C_global_opt        174.3    299.9  -72.1%   133.3      39.8   0.12   0.08  18/18
+
+  [CT_small] (8 circuits)
+  Pipeline         g_before  g_after  reduc%  2q_aft rz_nc_aft  t_avg  t_med   ok
+  --------------------------------------------------------------------------------
+  A_windowed           70.5     67.5    4.3%    25.0      24.0   0.04   0.04   8/8
+  B_global             70.5    114.2  -62.1%    27.5      17.5   0.01   0.01   8/8
+  C_global_opt         70.5     83.8  -18.8%    32.5      15.5   0.03   0.02   8/8
+
+  [ML_f80] (3 circuits)
+  Pipeline         g_before  g_after  reduc%  2q_aft rz_nc_aft  t_avg  t_med   ok
+  --------------------------------------------------------------------------------
+  A_windowed          712.9    712.9    0.0%    67.1     269.8   0.01   0.01   8/8
+  B_global            712.9    477.9   33.0%    71.0     159.4   0.06   0.06   8/8
+  C_global_opt        712.9    513.1   28.0%    86.0     158.6   0.06   0.06   8/8
+
+  [ML_f90] (3 circuits)
+  Pipeline         g_before  g_after  reduc%  2q_aft rz_nc_aft  t_avg  t_med   ok
+  --------------------------------------------------------------------------------
+  A_windowed         1361.8   1361.8    0.0%   132.2     518.2   0.02   0.02   8/8
+  B_global           1361.8    946.1   30.5%   141.8     322.9   0.12   0.12   8/8
+  C_global_opt       1361.8    979.6   28.1%   157.5     322.6   0.13   0.12   8/8
+
+  [ML_f95] (3 circuits)
+  Pipeline         g_before  g_after  reduc%  2q_aft rz_nc_aft  t_avg  t_med   ok
+  --------------------------------------------------------------------------------
+  A_windowed         2653.0   2653.0    0.0%   261.1    1002.2   0.03   0.02   8/8
+  B_global           2653.0   1864.0   29.7%   282.1     631.5   0.25   0.24   8/8
+  C_global_opt       2653.0   1902.1   28.3%   300.1     632.4   0.25   0.24   8/8
+
+==============================================================================================================
+C) ANALYSE DE extract_circuit (goulot d'etranglement)
+==============================================================================================================
+
+  C.1) Decomposition du temps (Pipeline B, 74 circuits)
+  Phase                  avg(s)   med(s)   %total
+  --------------------------------------------------
+  to_graph               0.0103   0.0051     6.5%
+  full_reduce            0.0519   0.0383    32.8%
+  extract_circuit        0.0797   0.0271    50.4%
+  re-transpile           0.0154   0.0131     9.7%
+  TOTAL                  0.1583
+
+  C.2) Scalabilite de extract_circuit
+   qubits gates_before  t_extract category    
+  --------------------------------------------------
+       36          579     0.7084 CliffordT   
+       36          579     0.5985 CliffordT   
+       23          593     0.4575 CliffordT   
+       23          593     0.4411 CliffordT   
+       24          483     0.4254 CliffordT   
+       24          483     0.4010 CliffordT   
+       19          501     0.1951 CliffordT   
+       19          306     0.1690 CliffordT   
+       30          459     0.1585 CliffordT   
+       30          459     0.1562 CliffordT   
+       21          708     0.1482 CliffordT   
+       19          501     0.1438 CliffordT   
+       21          708     0.1386 CliffordT   
+       19          306     0.1050 CliffordT   
+       16          603     0.0955 CliffordT   
+
+  OK: Aucun circuit avec extract_circuit > 5s.
+
+  C.3) Overhead d'extraction (gates extraites / gates initiales)
+  avg overhead ratio = 1.25x
+  med overhead ratio = 1.17x
+  max overhead ratio = 2.48x
+  min overhead ratio = 0.64x
+  OK: Aucun circuit avec overhead > 3x.
+
+  Overhead par categorie :
+    CliffordT    avg=1.38x  med=1.25x  n=50
+    ML           avg=0.98x  med=0.98x  n=24
+
+  C.4) Impact de la re-transpilation
+  Circuit                                    g_init g_extract g_final  zx_red final_red
+  -------------------------------------------------------------------------------------
+  CT/Fast/gf2^7_mult_before                     708      1753    3109   -1045     -2401
+  CT/Arithmetic_and_Toffoli/gf2^7_mult_before    708      1753    3109   -1045     -2401
+  CT/Fast/gf2^6_mult_before                     528      1297    2257    -769     -1729
+  CT/Arithmetic_and_Toffoli/gf2^6_mult_before    528      1297    2257    -769     -1729
+  ML/data_folder/0                             2692      2629    1804     +63      +888
+  ML/data_folder/0                             2697      2613    1817     +84      +880
+  CT/Fast/gf2^5_mult_before                     374       752    1226    -378      -852
+  CT/Arithmetic_and_Toffoli/gf2^5_mult_before    374       752    1226    -378      -852
+  ML/data_folder/0                             2611      2566    1783     +45      +828
+  ML/data_folder/0                             2681      2543    1888    +138      +793
+  CT/Fast/qcla_adder_10_before                  579       836    1363    -257      -784
+  CT/Arithmetic_and_Toffoli/qcla_adder_10_before    579       836    1363    -257      -784
+  ML/data_folder/0                             2667      2528    1884    +139      +783
+  ML/data_folder/2000                          2617      2564    1860     +53      +757
+  ML/data_folder/500                           2699      2626    1959     +73      +740
+
+  Bilan : 24 ameliores, 0 inchanges, 50 degrades
+
+  C.5) Stats du graphe ZX apres full_reduce
+  Category       avg_v   avg_e avg_g_before
+  ---------------------------------------------
+  CliffordT        168     301          311
+  ML               658     945         1576
+
+==============================================================================================================
+D) VERDICT ET RECOMMANDATION
+==============================================================================================================
+
+  Reductions moyennes (gate_count) :
+                              A_windowed     B_global C_global_opt
+  ------------------------------------------------------------
+  ML                               +0.0%       +31.0%       +28.1%
+  Clifford+T                       +5.8%      -124.8%       -64.7%
+  ALL                              +3.9%       -74.3%       -34.6%
+
+  Temps moyens (s) :
+                              A_windowed     B_global C_global_opt
+  ------------------------------------------------------------
+  ML                              0.017s       0.143s       0.144s
+  Clifford+T                      0.078s       0.166s       0.235s
+  ALL                             0.058s       0.158s       0.205s
+
+  --- Analyse des scenarios ---
+
+  >>> SCENARIO MIXTE : Resultats non concluants.
+  Le global et le fenetre ont des forces/faiblesses differentes.
+  Analyser les donnees brutes pour affiner la strategie.
+
+  --- Bilan extract_circuit ---
+  extract_circuit represente en moyenne 33.2% du temps global.
+  C'est un facteur significatif mais pas dominant.
+
+==============================================================================================================

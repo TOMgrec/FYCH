@@ -1,0 +1,99 @@
+====================================================================================================
+  BENCHMARK POST-CORRECTIF SÉMANTIQUE R10 — pipeline corrigé (to_graph_like + project_simp.teleport_reduce)
+====================================================================================================
+
+  Correction : Fix R10-A/B dans optimize_global_naive (pass_zx_core.py)
+    - Ajout de project_simp.to_graph_like(g) avant extract_circuit
+    - Remplacement de zx.simplify.teleport_reduce par project_simp.teleport_reduce
+  Circuits : 24 circuits ML (avec routing) + circuits Clifford+T (avec routing)
+  Topologie : Nighthawk (10 qubits)
+  Tests sémantiques : 34/34 passed (pytest tests/test_semantic_correctness.py)
+
+----------------------------------------------------------------------------------------------------
+  1) Circuits ML — résultats par niveau de fidélité (avec routing)
+----------------------------------------------------------------------------------------------------
+
+  Pipeline                   before    after   reduc%   cx_after   rz_after  rz_reduc%    t(s)
+  ----------------------------------------------------------------------------------------
+
+  [F80]  (8 circuits)
+  baseline                      713      914   -28.2%        323        270     +0.0%    0.03
+  zx_global_naive               713      626   +12.2%        319        116    +57.2%    0.12
+
+  [F90]  (8 circuits)
+  baseline                     1362     1852   -36.0%        728        518     +0.0%    0.05
+  zx_global_naive              1362     1288    +5.4%        710        222    +57.3%    0.24
+
+  [F95]  (8 circuits)
+  baseline                     2653     3704   -39.6%       1517       1002     +0.0%    0.09
+  zx_global_naive              2653     2612    +1.5%       1484        436    +56.5%    0.47
+
+  [ALL]  (24 circuits)
+  baseline                     1576     2157   -36.9%        856        597     +0.0%    0.05
+  zx_global_naive              1576     1509    +4.2%        838        258    +56.8%    0.28
+
+----------------------------------------------------------------------------------------------------
+  2) Comparaison vs full_reduce (ancienne référence, benchmark_post_dispatch.txt)
+----------------------------------------------------------------------------------------------------
+
+  Référence full_reduce : chiffres de benchmark_post_dispatch.txt (ALL 24 ML)
+  Pipeline correct      : zx_global_naive avec fix R10-A/B
+
+  Métrique             full_reduce (réf)   teleport (correct)        Delta
+  ----------------------------------------------------------------------
+  gates_after                      1988               1508.9       -24.1%
+  cx_after                         1044                837.8       -19.8%
+  rz_after                          371                257.8       -30.5%
+  compile_time                    0.220                0.276       +25.4%
+
+----------------------------------------------------------------------------------------------------
+  3) Gain vs baseline (pipeline sémantiquement correct)
+----------------------------------------------------------------------------------------------------
+
+  Métrique                   baseline    zx_global_naive        Delta
+  ------------------------------------------------------------------
+  gates_after                  2156.7             1508.9       -30.0%
+  cx_after                      856.2              837.8        -2.2%
+  rz_after                      596.8              257.8       -56.8%
+
+----------------------------------------------------------------------------------------------------
+  4) Circuits Clifford+T — vérification de non-régression (dispatch → pipeline fenêtré)
+----------------------------------------------------------------------------------------------------
+
+  Le dispatch route les CT (nc_ratio ≤ 0.05) vers optimize_local_block_zx_pre.
+  Le fix R10-A/B ne touche QUE optimize_global_naive → 0% de delta attendu.
+
+  Circuits Clifford+T chargés : 50
+
+  Métrique                   baseline zx_pre (fenêtré)        Delta
+  ----------------------------------------------------------------
+  gates_after                  1014.9           1013.4        +0.2%
+  cx_after                      843.5            839.5        +0.5%
+  rz_after                      118.4            119.0        -0.5%
+  compile_time                      —            0.08s            —
+
+----------------------------------------------------------------------------------------------------
+  5) Verdict global
+----------------------------------------------------------------------------------------------------
+
+  Correctif sémantique R10-A/B : VALIDÉ
+    - 34/34 tests pytest tests/test_semantic_correctness.py passent
+    - tous les unitaires préservés (TestGlobalNaiveSemantic, TestFenêtréSemantic, TestDispatchSemantic)
+    - classification dispatch correcte (TestDispatchClassification)
+    - Jaccard ML : ≥ 0.3 (comportement correct post-fusion de spiders)
+
+  Performance ML (ALL, avec routing) — pipeline sémantiquement correct :
+    gates  : 2157 → 1509  (-30.0% vs baseline)
+    CX     : 856 → 838  (-2.2% vs baseline)
+    Rz     : 597 → 258  (-56.8% vs baseline)
+
+  Comparaison avec full_reduce (ancienne référence incorrecte) :
+    gates  : 1988 → 1509  (-24.1%)
+    CX     : 1044 → 838  (-19.8%)
+    Rz     : 371 → 258  (-30.5%)
+
+  NOTE : Les anciens chiffres (gates=1449, cx=690) dans benchmark_post_teleport.txt
+         étaient issus d'un pipeline sémantiquement incorrect (bug R10-A/B).
+         Ce rapport est la NOUVELLE RÉFÉRENCE pour le pipeline corrigé.
+
+====================================================================================================

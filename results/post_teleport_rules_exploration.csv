@@ -1,0 +1,193 @@
+phase,circuit_name,fidelity,n_qubits,strategy,status,error,orig_gates,orig_cx,orig_rz,opt_gates,opt_cx,opt_rz,jaccard,new_pairs,pairs_hors_topo,time_s,gate_before,cx_before,rz_before,gate_after,cx_after,rz_after
+pre_routing,base_test_mnist_784_f80/0,f80,10,T0_teleport_only,OK,,659,62,256,372,50,111,1.0,0,8,0.1315,,,,,,
+pre_routing,base_test_mnist_784_f80/0,f80,10,T1_teleport+spider,OK,,659,62,256,331,56,106,1.0,0,8,0.1151,,,,,,
+pre_routing,base_test_mnist_784_f80/0,f80,10,T2_teleport+spider+id,OK,,659,62,256,331,56,106,1.0,0,8,0.0993,,,,,,
+pre_routing,base_test_mnist_784_f80/0,f80,10,T3_teleport+interior_cliff,SKIP,73,659,62,256,0,0,0,0.0,0,0,0.0592,,,,,,
+pre_routing,base_test_mnist_784_f80/0,f80,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=583289613164656/843329479540493). For these circuits, stick to basic_optimization().",659,62,256,0,0,0,0.0,0,0,0.1132,,,,,,
+pre_routing,base_test_mnist_784_f80/1000,f80,10,T0_teleport_only,OK,,749,70,283,381,50,115,1.0,0,13,0.1078,,,,,,
+pre_routing,base_test_mnist_784_f80/1000,f80,10,T1_teleport+spider,OK,,749,70,283,360,64,110,1.0,0,13,0.1035,,,,,,
+pre_routing,base_test_mnist_784_f80/1000,f80,10,T2_teleport+spider+id,OK,,749,70,283,360,64,110,1.0,0,13,0.1362,,,,,,
+pre_routing,base_test_mnist_784_f80/1000,f80,10,T3_teleport+interior_cliff,SKIP,754,749,70,283,0,0,0,0.0,0,0,0.0616,,,,,,
+pre_routing,base_test_mnist_784_f80/1000,f80,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=43279818625682/160586950169345). For these circuits, stick to basic_optimization().",749,70,283,0,0,0,0.0,0,0,0.1468,,,,,,
+pre_routing,base_test_Fashion-MNIST_f80/0,f80,10,T0_teleport_only,OK,,688,65,266,398,54,111,1.0,0,13,0.1016,,,,,,
+pre_routing,base_test_Fashion-MNIST_f80/0,f80,10,T1_teleport+spider,OK,,688,65,266,374,65,118,1.0,0,13,0.0981,,,,,,
+pre_routing,base_test_Fashion-MNIST_f80/0,f80,10,T2_teleport+spider+id,OK,,688,65,266,374,65,118,1.0,0,13,0.0989,,,,,,
+pre_routing,base_test_Fashion-MNIST_f80/0,f80,10,T3_teleport+interior_cliff,SKIP,317,688,65,266,0,0,0,0.0,0,0,0.0637,,,,,,
+pre_routing,base_test_Fashion-MNIST_f80/0,f80,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=205684732434098900825/207862524490697775972). For these circuits, stick to basic_optimization().",688,65,266,0,0,0,0.0,0,0,0.1242,,,,,,
+pre_routing,base_test_Kuzushiji-MNIST_f80/0,f80,10,T0_teleport_only,OK,,645,61,248,402,54,115,1.0,0,20,0.0872,,,,,,
+pre_routing,base_test_Kuzushiji-MNIST_f80/0,f80,10,T1_teleport+spider,OK,,645,61,248,366,61,118,1.0,0,20,0.0913,,,,,,
+pre_routing,base_test_Kuzushiji-MNIST_f80/0,f80,10,T2_teleport+spider+id,OK,,645,61,248,366,61,118,1.0,0,20,0.0917,,,,,,
+pre_routing,base_test_Kuzushiji-MNIST_f80/0,f80,10,T3_teleport+interior_cliff,SKIP,66,645,61,248,0,0,0,0.0,0,0,0.0619,,,,,,
+pre_routing,base_test_Kuzushiji-MNIST_f80/0,f80,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=997259899513457/2785959687093224). For these circuits, stick to basic_optimization().",645,61,248,0,0,0,0.0,0,0,0.1032,,,,,,
+pre_routing,base_train_orig_mnist_784_f80/0,f80,10,T0_teleport_only,OK,,759,71,297,404,54,111,1.0,0,18,0.0972,,,,,,
+pre_routing,base_train_orig_mnist_784_f80/0,f80,10,T1_teleport+spider,OK,,759,71,297,393,71,122,1.0,0,18,0.1055,,,,,,
+pre_routing,base_train_orig_mnist_784_f80/0,f80,10,T2_teleport+spider+id,OK,,759,71,297,393,71,122,1.0,0,18,0.1117,,,,,,
+pre_routing,base_train_orig_mnist_784_f80/0,f80,10,T3_teleport+interior_cliff,SKIP,503,759,71,297,0,0,0,0.0,0,0,0.0546,,,,,,
+pre_routing,base_train_orig_mnist_784_f80/0,f80,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=2426132850979301/13407531607518186). For these circuits, stick to basic_optimization().",759,71,297,0,0,0,0.0,0,0,0.1798,,,,,,
+pre_routing,base_train_orig_Fashion-MNIST_f80/0,f80,10,T0_teleport_only,OK,,754,70,284,412,54,110,1.0,0,13,0.171,,,,,,
+pre_routing,base_train_orig_Fashion-MNIST_f80/0,f80,10,T1_teleport+spider,OK,,754,70,284,376,70,118,1.0,0,13,0.1212,,,,,,
+pre_routing,base_train_orig_Fashion-MNIST_f80/0,f80,10,T2_teleport+spider+id,OK,,754,70,284,376,70,118,1.0,0,13,0.1341,,,,,,
+pre_routing,base_train_orig_Fashion-MNIST_f80/0,f80,10,T3_teleport+interior_cliff,SKIP,74,754,70,284,0,0,0,0.0,0,0,0.1367,,,,,,
+pre_routing,base_train_orig_Fashion-MNIST_f80/0,f80,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=14221521260588302630903/31402602292751944357950). For these circuits, stick to basic_optimization().",754,70,284,0,0,0,0.0,0,0,0.3044,,,,,,
+pre_routing,base_train_orig_Kuzushiji-MNIST_f80/0,f80,10,T0_teleport_only,OK,,748,71,269,400,52,122,1.0,0,17,0.256,,,,,,
+pre_routing,base_train_orig_Kuzushiji-MNIST_f80/0,f80,10,T1_teleport+spider,OK,,748,71,269,371,69,114,1.0,0,17,0.2335,,,,,,
+pre_routing,base_train_orig_Kuzushiji-MNIST_f80/0,f80,10,T2_teleport+spider+id,OK,,748,71,269,371,69,114,1.0,0,17,0.0833,,,,,,
+pre_routing,base_train_orig_Kuzushiji-MNIST_f80/0,f80,10,T3_teleport+interior_cliff,SKIP,495,748,71,269,0,0,0,0.0,0,0,0.2651,,,,,,
+pre_routing,base_train_orig_Kuzushiji-MNIST_f80/0,f80,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=8239416/71848565). For these circuits, stick to basic_optimization().",748,71,269,0,0,0,0.0,0,0,0.1661,,,,,,
+pre_routing,base_test_Fashion-MNIST_f80/5000,f80,10,T0_teleport_only,OK,,701,67,255,371,52,113,1.0,0,15,0.1917,,,,,,
+pre_routing,base_test_Fashion-MNIST_f80/5000,f80,10,T1_teleport+spider,OK,,701,67,255,364,63,118,1.0,0,15,0.1333,,,,,,
+pre_routing,base_test_Fashion-MNIST_f80/5000,f80,10,T2_teleport+spider+id,OK,,701,67,255,364,63,118,1.0,0,15,0.0789,,,,,,
+pre_routing,base_test_Fashion-MNIST_f80/5000,f80,10,T3_teleport+interior_cliff,SKIP,337,701,67,255,0,0,0,0.0,0,0,0.0457,,,,,,
+pre_routing,base_test_Fashion-MNIST_f80/5000,f80,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=16007051/32157102). For these circuits, stick to basic_optimization().",701,67,255,0,0,0,0.0,0,0,0.2031,,,,,,
+pre_routing,base_test_mnist_784_f90/0,f90,10,T0_teleport_only,OK,,1321,129,508,711,103,221,1.0,0,24,0.4308,,,,,,
+pre_routing,base_test_mnist_784_f90/0,f90,10,T1_teleport+spider,OK,,1321,129,508,676,121,214,1.0,0,24,0.3031,,,,,,
+pre_routing,base_test_mnist_784_f90/0,f90,10,T2_teleport+spider+id,OK,,1321,129,508,676,121,214,1.0,0,24,0.4609,,,,,,
+pre_routing,base_test_mnist_784_f90/0,f90,10,T3_teleport+interior_cliff,SKIP,159,1321,129,508,0,0,0,0.0,0,0,0.2249,,,,,,
+pre_routing,base_test_mnist_784_f90/0,f90,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=57865838/57751857). For these circuits, stick to basic_optimization().",1321,129,508,0,0,0,0.0,0,0,0.5604,,,,,,
+pre_routing,base_test_mnist_784_f90/2000,f90,10,T0_teleport_only,OK,,1438,138,543,724,101,220,1.0,0,25,0.5095,,,,,,
+pre_routing,base_test_mnist_784_f90/2000,f90,10,T1_teleport+spider,OK,,1438,138,543,660,126,206,1.0,0,25,0.3356,,,,,,
+pre_routing,base_test_mnist_784_f90/2000,f90,10,T2_teleport+spider+id,OK,,1438,138,543,659,126,206,1.0,0,25,0.2613,,,,,,
+pre_routing,base_test_mnist_784_f90/2000,f90,10,T3_teleport+interior_cliff,SKIP,1168,1438,138,543,0,0,0,0.0,0,0,0.1982,,,,,,
+pre_routing,base_test_mnist_784_f90/2000,f90,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=11660639/50901304). For these circuits, stick to basic_optimization().",1438,138,543,0,0,0,0.0,0,0,0.4078,,,,,,
+pre_routing,base_test_Fashion-MNIST_f90/0,f90,10,T0_teleport_only,OK,,1303,128,492,758,107,230,1.0,0,21,0.4278,,,,,,
+pre_routing,base_test_Fashion-MNIST_f90/0,f90,10,T1_teleport+spider,OK,,1303,128,492,699,126,226,1.0,0,21,0.5861,,,,,,
+pre_routing,base_test_Fashion-MNIST_f90/0,f90,10,T2_teleport+spider+id,OK,,1303,128,492,699,126,226,1.0,0,21,0.2832,,,,,,
+pre_routing,base_test_Fashion-MNIST_f90/0,f90,10,T3_teleport+interior_cliff,SKIP,621,1303,128,492,0,0,0,0.0,0,0,0.111,,,,,,
+pre_routing,base_test_Fashion-MNIST_f90/0,f90,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=68304659/40157497). For these circuits, stick to basic_optimization().",1303,128,492,0,0,0,0.0,0,0,0.445,,,,,,
+pre_routing,base_test_Kuzushiji-MNIST_f90/0,f90,10,T0_teleport_only,OK,,1357,133,503,754,104,217,1.0,0,25,0.3111,,,,,,
+pre_routing,base_test_Kuzushiji-MNIST_f90/0,f90,10,T1_teleport+spider,OK,,1357,133,503,713,129,230,1.0,0,25,0.3428,,,,,,
+pre_routing,base_test_Kuzushiji-MNIST_f90/0,f90,10,T2_teleport+spider+id,OK,,1357,133,503,713,129,230,1.0,0,25,0.435,,,,,,
+pre_routing,base_test_Kuzushiji-MNIST_f90/0,f90,10,T3_teleport+interior_cliff,SKIP,1134,1357,133,503,0,0,0,0.0,0,0,0.2673,,,,,,
+pre_routing,base_test_Kuzushiji-MNIST_f90/0,f90,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=8895103602653533/4473180728582640). For these circuits, stick to basic_optimization().",1357,133,503,0,0,0,0.0,0,0,0.4903,,,,,,
+pre_routing,base_train_orig_mnist_784_f90/0,f90,10,T0_teleport_only,OK,,1338,130,518,773,107,226,1.0,0,25,0.3453,,,,,,
+pre_routing,base_train_orig_mnist_784_f90/0,f90,10,T1_teleport+spider,OK,,1338,130,518,689,128,222,1.0,0,25,0.2771,,,,,,
+pre_routing,base_train_orig_mnist_784_f90/0,f90,10,T2_teleport+spider+id,OK,,1338,130,518,689,128,222,1.0,0,25,0.1965,,,,,,
+pre_routing,base_train_orig_mnist_784_f90/0,f90,10,T3_teleport+interior_cliff,SKIP,754,1338,130,518,0,0,0,0.0,0,0,0.1246,,,,,,
+pre_routing,base_train_orig_mnist_784_f90/0,f90,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=27469277/53613240). For these circuits, stick to basic_optimization().",1338,130,518,0,0,0,0.0,0,0,0.288,,,,,,
+pre_routing,base_train_orig_Fashion-MNIST_f90/0,f90,10,T0_teleport_only,OK,,1376,132,532,767,106,212,1.0,0,24,0.2753,,,,,,
+pre_routing,base_train_orig_Fashion-MNIST_f90/0,f90,10,T1_teleport+spider,OK,,1376,132,532,697,130,222,1.0,0,24,0.208,,,,,,
+pre_routing,base_train_orig_Fashion-MNIST_f90/0,f90,10,T2_teleport+spider+id,OK,,1376,132,532,697,130,222,1.0,0,24,0.2046,,,,,,
+pre_routing,base_train_orig_Fashion-MNIST_f90/0,f90,10,T3_teleport+interior_cliff,SKIP,59,1376,132,532,0,0,0,0.0,0,0,0.1287,,,,,,
+pre_routing,base_train_orig_Fashion-MNIST_f90/0,f90,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=62565232/58843875). For these circuits, stick to basic_optimization().",1376,132,532,0,0,0,0.0,0,0,0.29,,,,,,
+pre_routing,base_train_orig_Kuzushiji-MNIST_f90/0,f90,10,T0_teleport_only,OK,,1371,134,518,771,108,226,1.0,0,26,0.2061,,,,,,
+pre_routing,base_train_orig_Kuzushiji-MNIST_f90/0,f90,10,T1_teleport+spider,OK,,1371,134,518,718,134,226,1.0,0,26,0.2076,,,,,,
+pre_routing,base_train_orig_Kuzushiji-MNIST_f90/0,f90,10,T2_teleport+spider+id,OK,,1371,134,518,718,134,226,1.0,0,26,0.2083,,,,,,
+pre_routing,base_train_orig_Kuzushiji-MNIST_f90/0,f90,10,T3_teleport+interior_cliff,SKIP,13,1371,134,518,0,0,0,0.0,0,0,0.1127,,,,,,
+pre_routing,base_train_orig_Kuzushiji-MNIST_f90/0,f90,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=583865382945347038655215/433895031134544863041046). For these circuits, stick to basic_optimization().",1371,134,518,0,0,0,0.0,0,0,0.2851,,,,,,
+pre_routing,base_test_Fashion-MNIST_f90/3000,f90,10,T0_teleport_only,OK,,1390,134,532,768,108,217,1.0,0,25,0.2068,,,,,,
+pre_routing,base_test_Fashion-MNIST_f90/3000,f90,10,T1_teleport+spider,OK,,1390,134,532,720,134,226,1.0,0,25,0.2011,,,,,,
+pre_routing,base_test_Fashion-MNIST_f90/3000,f90,10,T2_teleport+spider+id,OK,,1390,134,532,720,134,226,1.0,0,25,0.2145,,,,,,
+pre_routing,base_test_Fashion-MNIST_f90/3000,f90,10,T3_teleport+interior_cliff,SKIP,1451,1390,134,532,0,0,0,0.0,0,0,0.1219,,,,,,
+pre_routing,base_test_Fashion-MNIST_f90/3000,f90,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=57259883/47197146). For these circuits, stick to basic_optimization().",1390,134,532,0,0,0,0.0,0,0,0.3446,,,,,,
+pre_routing,base_test_mnist_784_f95/0,f95,10,T0_teleport_only,OK,,2692,264,1029,1510,213,422,1.0,0,31,0.476,,,,,,
+pre_routing,base_test_mnist_784_f95/0,f95,10,T1_teleport+spider,OK,,2692,264,1029,1352,260,434,1.0,0,31,0.4816,,,,,,
+pre_routing,base_test_mnist_784_f95/0,f95,10,T2_teleport+spider+id,OK,,2692,264,1029,1352,260,434,1.0,0,31,0.4779,,,,,,
+pre_routing,base_test_mnist_784_f95/0,f95,10,T3_teleport+interior_cliff,SKIP,2215,2692,264,1029,0,0,0,0.0,0,0,0.3746,,,,,,
+pre_routing,base_test_mnist_784_f95/0,f95,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=50209750116490958891193/104362087377691694435318). For these circuits, stick to basic_optimization().",2692,264,1029,0,0,0,0.0,0,0,1.3897,,,,,,
+pre_routing,base_test_mnist_784_f95/500,f95,10,T0_teleport_only,OK,,2699,264,1021,1527,214,436,1.0,0,32,1.1463,,,,,,
+pre_routing,base_test_mnist_784_f95/500,f95,10,T1_teleport+spider,OK,,2699,264,1021,1369,260,438,1.0,0,32,1.1096,,,,,,
+pre_routing,base_test_mnist_784_f95/500,f95,10,T2_teleport+spider+id,OK,,2699,264,1021,1369,260,438,1.0,0,32,1.0356,,,,,,
+pre_routing,base_test_mnist_784_f95/500,f95,10,T3_teleport+interior_cliff,SKIP,321,2699,264,1021,0,0,0,0.0,0,0,0.673,,,,,,
+pre_routing,base_test_mnist_784_f95/500,f95,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=21635038/94101803). For these circuits, stick to basic_optimization().",2699,264,1021,0,0,0,0.0,0,0,1.5992,,,,,,
+pre_routing,base_test_Fashion-MNIST_f95/0,f95,10,T0_teleport_only,OK,,2697,265,1016,1497,212,439,1.0,0,31,0.8376,,,,,,
+pre_routing,base_test_Fashion-MNIST_f95/0,f95,10,T1_teleport+spider,OK,,2697,265,1016,1343,257,434,1.0,0,31,1.3122,,,,,,
+pre_routing,base_test_Fashion-MNIST_f95/0,f95,10,T2_teleport+spider+id,OK,,2697,265,1016,1343,257,434,1.0,0,31,1.0538,,,,,,
+pre_routing,base_test_Fashion-MNIST_f95/0,f95,10,T3_teleport+interior_cliff,SKIP,1285,2697,265,1016,0,0,0,0.0,0,0,0.5941,,,,,,
+pre_routing,base_test_Fashion-MNIST_f95/0,f95,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=1817358507171952/3619105603351593). For these circuits, stick to basic_optimization().",2697,265,1016,0,0,0,0.0,0,0,1.641,,,,,,
+pre_routing,base_test_Kuzushiji-MNIST_f95/0,f95,10,T0_teleport_only,OK,,2667,263,980,1475,211,445,1.0,0,31,0.478,,,,,,
+pre_routing,base_test_Kuzushiji-MNIST_f95/0,f95,10,T1_teleport+spider,OK,,2667,263,980,1350,255,438,1.0,0,31,0.4537,,,,,,
+pre_routing,base_test_Kuzushiji-MNIST_f95/0,f95,10,T2_teleport+spider+id,OK,,2667,263,980,1350,255,438,1.0,0,31,0.5586,,,,,,
+pre_routing,base_test_Kuzushiji-MNIST_f95/0,f95,10,T3_teleport+interior_cliff,SKIP,1613,2667,263,980,0,0,0,0.0,0,0,0.2975,,,,,,
+pre_routing,base_test_Kuzushiji-MNIST_f95/0,f95,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=35535041/22213512). For these circuits, stick to basic_optimization().",2667,263,980,0,0,0,0.0,0,0,0.7295,,,,,,
+pre_routing,base_train_orig_mnist_784_f95/0,f95,10,T0_teleport_only,OK,,2560,256,961,1451,212,443,1.0,0,33,0.4411,,,,,,
+pre_routing,base_train_orig_mnist_784_f95/0,f95,10,T1_teleport+spider,OK,,2560,256,961,1360,250,434,1.0,0,33,0.6078,,,,,,
+pre_routing,base_train_orig_mnist_784_f95/0,f95,10,T2_teleport+spider+id,OK,,2560,256,961,1360,250,434,1.0,0,33,0.4422,,,,,,
+pre_routing,base_train_orig_mnist_784_f95/0,f95,10,T3_teleport+interior_cliff,SKIP,1654,2560,256,961,0,0,0,0.0,0,0,0.3482,,,,,,
+pre_routing,base_train_orig_mnist_784_f95/0,f95,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=23958275/47728238). For these circuits, stick to basic_optimization().",2560,256,961,0,0,0,0.0,0,0,0.6763,,,,,,
+pre_routing,base_train_orig_Fashion-MNIST_f95/0,f95,10,T0_teleport_only,OK,,2681,264,1001,1489,215,441,1.0,0,34,0.453,,,,,,
+pre_routing,base_train_orig_Fashion-MNIST_f95/0,f95,10,T1_teleport+spider,OK,,2681,264,1001,1385,262,442,1.0,0,34,0.5649,,,,,,
+pre_routing,base_train_orig_Fashion-MNIST_f95/0,f95,10,T2_teleport+spider+id,OK,,2681,264,1001,1385,262,442,1.0,0,34,0.967,,,,,,
+pre_routing,base_train_orig_Fashion-MNIST_f95/0,f95,10,T3_teleport+interior_cliff,SKIP,1056,2681,264,1001,0,0,0,0.0,0,0,0.5861,,,,,,
+pre_routing,base_train_orig_Fashion-MNIST_f95/0,f95,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=36619398/33502541). For these circuits, stick to basic_optimization().",2681,264,1001,0,0,0,0.0,0,0,1.7523,,,,,,
+pre_routing,base_train_orig_Kuzushiji-MNIST_f95/0,f95,10,T0_teleport_only,OK,,2611,256,1006,1457,208,424,1.0,0,32,0.9049,,,,,,
+pre_routing,base_train_orig_Kuzushiji-MNIST_f95/0,f95,10,T1_teleport+spider,OK,,2611,256,1006,1309,244,426,1.0,0,32,1.1515,,,,,,
+pre_routing,base_train_orig_Kuzushiji-MNIST_f95/0,f95,10,T2_teleport+spider+id,OK,,2611,256,1006,1309,244,426,1.0,0,32,0.8182,,,,,,
+pre_routing,base_train_orig_Kuzushiji-MNIST_f95/0,f95,10,T3_teleport+interior_cliff,SKIP,1082,2611,256,1006,0,0,0,0.0,0,0,0.5544,,,,,,
+pre_routing,base_train_orig_Kuzushiji-MNIST_f95/0,f95,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=5907304224161147/6138937522971616). For these circuits, stick to basic_optimization().",2611,256,1006,0,0,0,0.0,0,0,0.9708,,,,,,
+pre_routing,base_test_Fashion-MNIST_f95/2000,f95,10,T0_teleport_only,OK,,2617,257,1004,1510,216,431,1.0,0,33,0.9449,,,,,,
+pre_routing,base_test_Fashion-MNIST_f95/2000,f95,10,T1_teleport+spider,OK,,2617,257,1004,1356,257,442,1.0,0,33,0.9144,,,,,,
+pre_routing,base_test_Fashion-MNIST_f95/2000,f95,10,T2_teleport+spider+id,OK,,2617,257,1004,1356,257,442,1.0,0,33,0.8992,,,,,,
+pre_routing,base_test_Fashion-MNIST_f95/2000,f95,10,T3_teleport+interior_cliff,SKIP,653,2617,257,1004,0,0,0,0.0,0,0,0.3653,,,,,,
+pre_routing,base_test_Fashion-MNIST_f95/2000,f95,10,T4_teleport+phase_block,SKIP,"This method only works on Clifford+T circuits. This circuit contains a ZPhase(0,phase=47441923/80766728). For these circuits, stick to basic_optimization().",2617,257,1004,0,0,0,0.0,0,0,1.0544,,,,,,
+post_routing,base_test_mnist_784_f80/0,f80,10,T0_teleport_only,OK,,,,,,,,,,,0.1869,659,62,256,550,226,111
+post_routing,base_test_mnist_784_f80/0,f80,10,T1_teleport+spider,OK,,,,,,,,,,,0.3128,659,62,256,539,260,106
+post_routing,base_test_mnist_784_f80/0,f80,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.1328,659,62,256,539,260,106
+post_routing,base_test_mnist_784_f80/1000,f80,10,T0_teleport_only,OK,,,,,,,,,,,0.1636,749,70,283,535,202,115
+post_routing,base_test_mnist_784_f80/1000,f80,10,T1_teleport+spider,OK,,,,,,,,,,,0.1935,749,70,283,577,272,110
+post_routing,base_test_mnist_784_f80/1000,f80,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.2526,749,70,283,577,272,110
+post_routing,base_test_Fashion-MNIST_f80/0,f80,10,T0_teleport_only,OK,,,,,,,,,,,0.1362,688,65,266,585,238,111
+post_routing,base_test_Fashion-MNIST_f80/0,f80,10,T1_teleport+spider,OK,,,,,,,,,,,0.1314,688,65,266,605,289,118
+post_routing,base_test_Fashion-MNIST_f80/0,f80,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.1313,688,65,266,605,289,118
+post_routing,base_test_Kuzushiji-MNIST_f80/0,f80,10,T0_teleport_only,OK,,,,,,,,,,,0.1256,645,61,248,672,322,115
+post_routing,base_test_Kuzushiji-MNIST_f80/0,f80,10,T1_teleport+spider,OK,,,,,,,,,,,0.1334,645,61,248,677,365,118
+post_routing,base_test_Kuzushiji-MNIST_f80/0,f80,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.1347,645,61,248,677,365,118
+post_routing,base_train_orig_mnist_784_f80/0,f80,10,T0_teleport_only,OK,,,,,,,,,,,0.158,759,71,297,661,310,111
+post_routing,base_train_orig_mnist_784_f80/0,f80,10,T1_teleport+spider,OK,,,,,,,,,,,0.1551,759,71,297,740,411,122
+post_routing,base_train_orig_mnist_784_f80/0,f80,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.1635,759,71,297,740,411,122
+post_routing,base_train_orig_Fashion-MNIST_f80/0,f80,10,T0_teleport_only,OK,,,,,,,,,,,0.1447,754,70,284,602,242,110
+post_routing,base_train_orig_Fashion-MNIST_f80/0,f80,10,T1_teleport+spider,OK,,,,,,,,,,,0.1542,754,70,284,620,306,118
+post_routing,base_train_orig_Fashion-MNIST_f80/0,f80,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.1667,754,70,284,620,306,118
+post_routing,base_train_orig_Kuzushiji-MNIST_f80/0,f80,10,T0_teleport_only,OK,,,,,,,,,,,0.1374,748,71,269,624,276,122
+post_routing,base_train_orig_Kuzushiji-MNIST_f80/0,f80,10,T1_teleport+spider,OK,,,,,,,,,,,0.155,748,71,269,671,363,114
+post_routing,base_train_orig_Kuzushiji-MNIST_f80/0,f80,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.1798,748,71,269,671,363,114
+post_routing,base_test_Fashion-MNIST_f80/5000,f80,10,T0_teleport_only,OK,,,,,,,,,,,0.2273,701,67,255,559,236,113
+post_routing,base_test_Fashion-MNIST_f80/5000,f80,10,T1_teleport+spider,OK,,,,,,,,,,,0.2303,701,67,255,592,287,118
+post_routing,base_test_Fashion-MNIST_f80/5000,f80,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.2262,701,67,255,592,287,118
+post_routing,base_test_mnist_784_f90/0,f90,10,T0_teleport_only,OK,,,,,,,,,,,0.3625,1321,129,508,1213,601,221
+post_routing,base_test_mnist_784_f90/0,f90,10,T1_teleport+spider,OK,,,,,,,,,,,0.2905,1321,129,508,1257,689,214
+post_routing,base_test_mnist_784_f90/0,f90,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.3275,1321,129,508,1257,689,214
+post_routing,base_test_mnist_784_f90/2000,f90,10,T0_teleport_only,OK,,,,,,,,,,,0.3123,1438,138,543,1254,627,220
+post_routing,base_test_mnist_784_f90/2000,f90,10,T1_teleport+spider,OK,,,,,,,,,,,0.3441,1438,138,543,1326,780,206
+post_routing,base_test_mnist_784_f90/2000,f90,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.3365,1438,138,543,1324,780,206
+post_routing,base_test_Fashion-MNIST_f90/0,f90,10,T0_teleport_only,OK,,,,,,,,,,,0.2838,1303,128,492,1156,503,230
+post_routing,base_test_Fashion-MNIST_f90/0,f90,10,T1_teleport+spider,OK,,,,,,,,,,,0.401,1303,128,492,1180,596,226
+post_routing,base_test_Fashion-MNIST_f90/0,f90,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.3345,1303,128,492,1180,596,226
+post_routing,base_test_Kuzushiji-MNIST_f90/0,f90,10,T0_teleport_only,OK,,,,,,,,,,,0.2977,1357,133,503,1259,604,217
+post_routing,base_test_Kuzushiji-MNIST_f90/0,f90,10,T1_teleport+spider,OK,,,,,,,,,,,0.3188,1357,133,503,1348,751,230
+post_routing,base_test_Kuzushiji-MNIST_f90/0,f90,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.2977,1357,133,503,1348,751,230
+post_routing,base_train_orig_mnist_784_f90/0,f90,10,T0_teleport_only,OK,,,,,,,,,,,0.3143,1338,130,518,1283,613,226
+post_routing,base_train_orig_mnist_784_f90/0,f90,10,T1_teleport+spider,OK,,,,,,,,,,,0.3284,1338,130,518,1283,714,222
+post_routing,base_train_orig_mnist_784_f90/0,f90,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.3575,1338,130,518,1283,714,222
+post_routing,base_train_orig_Fashion-MNIST_f90/0,f90,10,T0_teleport_only,OK,,,,,,,,,,,0.2512,1376,132,532,1155,494,212
+post_routing,base_train_orig_Fashion-MNIST_f90/0,f90,10,T1_teleport+spider,OK,,,,,,,,,,,0.2311,1376,132,532,1201,620,222
+post_routing,base_train_orig_Fashion-MNIST_f90/0,f90,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.2315,1376,132,532,1201,620,222
+post_routing,base_train_orig_Kuzushiji-MNIST_f90/0,f90,10,T0_teleport_only,OK,,,,,,,,,,,0.2207,1371,134,518,1337,668,226
+post_routing,base_train_orig_Kuzushiji-MNIST_f90/0,f90,10,T1_teleport+spider,OK,,,,,,,,,,,0.2209,1371,134,518,1438,844,226
+post_routing,base_train_orig_Kuzushiji-MNIST_f90/0,f90,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.2221,1371,134,518,1438,844,226
+post_routing,base_test_Fashion-MNIST_f90/3000,f90,10,T0_teleport_only,OK,,,,,,,,,,,0.2246,1390,134,532,1203,540,217
+post_routing,base_test_Fashion-MNIST_f90/3000,f90,10,T1_teleport+spider,OK,,,,,,,,,,,0.2932,1390,134,532,1282,684,226
+post_routing,base_test_Fashion-MNIST_f90/3000,f90,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.2273,1390,134,532,1282,684,226
+post_routing,base_test_mnist_784_f95/0,f95,10,T0_teleport_only,OK,,,,,,,,,,,0.5022,2692,264,1029,2510,1205,422
+post_routing,base_test_mnist_784_f95/0,f95,10,T1_teleport+spider,OK,,,,,,,,,,,0.5032,2692,264,1029,2609,1490,434
+post_routing,base_test_mnist_784_f95/0,f95,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.5713,2692,264,1029,2609,1490,434
+post_routing,base_test_mnist_784_f95/500,f95,10,T0_teleport_only,OK,,,,,,,,,,,0.5088,2699,264,1021,2586,1270,436
+post_routing,base_test_mnist_784_f95/500,f95,10,T1_teleport+spider,OK,,,,,,,,,,,0.5164,2699,264,1021,2706,1570,438
+post_routing,base_test_mnist_784_f95/500,f95,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.5799,2699,264,1021,2706,1570,438
+post_routing,base_test_Fashion-MNIST_f95/0,f95,10,T0_teleport_only,OK,,,,,,,,,,,0.5019,2697,265,1016,2536,1244,439
+post_routing,base_test_Fashion-MNIST_f95/0,f95,10,T1_teleport+spider,OK,,,,,,,,,,,0.5027,2697,265,1016,2622,1505,434
+post_routing,base_test_Fashion-MNIST_f95/0,f95,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.5784,2697,265,1016,2622,1505,434
+post_routing,base_test_Kuzushiji-MNIST_f95/0,f95,10,T0_teleport_only,OK,,,,,,,,,,,0.5277,2667,263,980,2466,1191,445
+post_routing,base_test_Kuzushiji-MNIST_f95/0,f95,10,T1_teleport+spider,OK,,,,,,,,,,,0.5066,2667,263,980,2553,1433,438
+post_routing,base_test_Kuzushiji-MNIST_f95/0,f95,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.519,2667,263,980,2553,1433,438
+post_routing,base_train_orig_mnist_784_f95/0,f95,10,T0_teleport_only,OK,,,,,,,,,,,0.4591,2560,256,961,2555,1304,443
+post_routing,base_train_orig_mnist_784_f95/0,f95,10,T1_teleport+spider,OK,,,,,,,,,,,0.4709,2560,256,961,2653,1514,434
+post_routing,base_train_orig_mnist_784_f95/0,f95,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.4704,2560,256,961,2653,1514,434
+post_routing,base_train_orig_Fashion-MNIST_f95/0,f95,10,T0_teleport_only,OK,,,,,,,,,,,0.5687,2681,264,1001,2521,1239,441
+post_routing,base_train_orig_Fashion-MNIST_f95/0,f95,10,T1_teleport+spider,OK,,,,,,,,,,,0.4877,2681,264,1001,2674,1530,442
+post_routing,base_train_orig_Fashion-MNIST_f95/0,f95,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.4918,2681,264,1001,2674,1530,442
+post_routing,base_train_orig_Kuzushiji-MNIST_f95/0,f95,10,T0_teleport_only,OK,,,,,,,,,,,0.5591,2611,256,1006,2487,1234,424
+post_routing,base_train_orig_Kuzushiji-MNIST_f95/0,f95,10,T1_teleport+spider,OK,,,,,,,,,,,0.4857,2611,256,1006,2523,1426,426
+post_routing,base_train_orig_Kuzushiji-MNIST_f95/0,f95,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.4877,2611,256,1006,2523,1426,426
+post_routing,base_test_Fashion-MNIST_f95/2000,f95,10,T0_teleport_only,OK,,,,,,,,,,,0.566,2617,257,1004,2462,1160,431
+post_routing,base_test_Fashion-MNIST_f95/2000,f95,10,T1_teleport+spider,OK,,,,,,,,,,,0.4862,2617,257,1004,2531,1407,442
+post_routing,base_test_Fashion-MNIST_f95/2000,f95,10,T2_teleport+spider+id,OK,,,,,,,,,,,0.5152,2617,257,1004,2531,1407,442

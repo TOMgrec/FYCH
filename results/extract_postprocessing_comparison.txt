@@ -1,0 +1,77 @@
+==============================================================================================================
+  COMPARAISON STRATÉGIES POST-EXTRACTION — réduction CX (24 circuits ML)
+==============================================================================================================
+
+  Stratégies testées :
+    A) basic_optimization (PyZX) + transpile IBM opt=2  [baseline actuel]
+    B) full_optimize (PyZX) + transpile IBM opt=2       [Clifford+T only, peut échouer]
+    C) Itération extract → re-reduce (max 3 tours)      [2e passe ZX]
+    D) Qiskit transpile opt=3 (sans basic_opt PyZX)     [commutation + CX cancel]
+
+--------------------------------------------------------------------------------------------------------------
+  1) Résultats par circuit
+--------------------------------------------------------------------------------------------------------------
+
+  Circuit                                     orig_CX   A) basic_opt CX  B) full_optimize CX  C) iter_reduce CX  D) qiskit_opt3 CX
+  --------------------------------------------------------------------------------------------------------------------------
+  data_folder/base_test_mnist_784_f80/qasm/0       62                70              SKIP                78                61
+  data_folder/base_test_mnist_784_f80/qasm/1000       70                82              SKIP                82                66
+  data_folder/base_test_Fashion-MNIST_f80/qasm/0       65                85              SKIP                91                71
+  data_folder/base_test_Kuzushiji-MNIST_f80/qasm/0       61                87              SKIP                87                75
+  data_folder/base_train_orig_mnist_784_f80/qasm/0       71                99              SKIP                98                76
+  data_folder/base_train_orig_Fashion-MNIST_f80/qasm/0       70                95              SKIP                95                76
+  data_folder/base_train_orig_Kuzushiji-MNIST_f80/qasm/0       71                88              SKIP                90                73
+  data_folder/base_test_Fashion-MNIST_f80/qasm/5000       67                89              SKIP                82                70
+  data_folder/base_test_mnist_784_f90/qasm/0      129               154              SKIP               154               135
+  data_folder/base_test_mnist_784_f90/qasm/2000      138               166              SKIP               166               145
+  data_folder/base_test_Fashion-MNIST_f90/qasm/0      128               159              SKIP               159               149
+  data_folder/base_test_Kuzushiji-MNIST_f90/qasm/0      133               169              SKIP               167               140
+  data_folder/base_train_orig_mnist_784_f90/qasm/0      130               160              SKIP               160               140
+  data_folder/base_train_orig_Fashion-MNIST_f90/qasm/0      132               163              SKIP               165               141
+  data_folder/base_train_orig_Kuzushiji-MNIST_f90/qasm/0      134               162              SKIP               162               132
+  data_folder/base_test_Fashion-MNIST_f90/qasm/3000      134               162              SKIP               173               152
+  data_folder/base_test_mnist_784_f95/qasm/0      264               302              SKIP               295               274
+  data_folder/base_test_mnist_784_f95/qasm/500      264               329              SKIP               314               302
+  data_folder/base_test_Fashion-MNIST_f95/qasm/0      265               308              SKIP               306               273
+  data_folder/base_test_Kuzushiji-MNIST_f95/qasm/0      263               308              SKIP               308               284
+  data_folder/base_train_orig_mnist_784_f95/qasm/0      256               305              SKIP               304               281
+  data_folder/base_train_orig_Fashion-MNIST_f95/qasm/0      264               304              SKIP               304               278
+  data_folder/base_train_orig_Kuzushiji-MNIST_f95/qasm/0      256               293              SKIP               281               276
+  data_folder/base_test_Fashion-MNIST_f95/qasm/2000      257               307              SKIP               307               288
+
+--------------------------------------------------------------------------------------------------------------
+  2) Synthèse — moyennes sur les circuits réussis
+--------------------------------------------------------------------------------------------------------------
+
+  Stratégie              circuits   avg_CX  Δ_vs_orig  avg_gates   avg_Rz  Rz_reduc  cx_hors_topo  avg_t(s)
+  ----------------------------------------------------------------------------------------------------
+  Original (IBM basis)         24    153.5          —          —    816.3         —             —         —
+  A) basic_opt                 24    185.2     +20.7%     1108.7    518.7     36.5%          26.2     0.185
+  B) full_optimize              0  TOUS SKIP
+  C) iter_reduce               24    184.5     +20.2%     1106.3    517.5     36.6%          26.0     0.283
+  D) qiskit_opt3               24    164.9      +7.4%     1095.5    522.1     36.0%          24.4     0.137
+
+--------------------------------------------------------------------------------------------------------------
+  3) Diagnostic et recommandation
+--------------------------------------------------------------------------------------------------------------
+
+  Meilleure stratégie CX : D) qiskit_opt3
+    CX moyen : 164.9  (+7.4% vs original)
+    Rz moyen : 522.1  (36.0% réduction vs original)
+    Temps moyen : 0.137s
+
+  Comparaison vs pipeline actuel (A) :
+    CX : 185.2 → 164.9  (-11.0%)
+    Temps : 0.185s → 0.137s  (-26.0%)
+
+  Bilan net estimé si on applique la meilleure stratégie dans optimize_global_naive :
+    Rz : 816 → 522  (36.0% réduction)
+    CX : 154 → 165  (+7.4%)
+    (Note: ces CX sont AVANT routing — le surcoût après routing dépend
+     du nombre de paires hors topologie = 24.4 en moyenne)
+
+  VERDICT :
+    Le surcoût CX (+7.4%) est acceptable.
+    Le gain Rz (36.0%) justifie la stratégie.
+
+==============================================================================================================

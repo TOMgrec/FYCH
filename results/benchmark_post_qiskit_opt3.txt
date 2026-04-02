@@ -1,0 +1,92 @@
+====================================================================================================
+  BENCHMARK POST QISKIT OPT=3 — résultats avec routing (24 circuits ML)
+====================================================================================================
+
+  Modification : optimize_global_naive — optimization_level=2 → optimization_level=3
+  (suppression de basic_optimization PyZX, remplacé par Qiskit transpiler opt=3)
+  Circuits : 24 circuits ML (mnist_784, Fashion-MNIST, Kuzushiji-MNIST × f80/f90/f95)
+  Topologie : Nighthawk (10 qubits)
+  Référence avant : results/benchmark_results_partiel.csv
+
+----------------------------------------------------------------------------------------------------
+  1) Résultats APRÈS modification — moyennes par niveau de fidélité
+----------------------------------------------------------------------------------------------------
+
+  Pipeline                   before    after   reduc%   cx_after   rz_after  rz_reduc%    t(s)
+  ----------------------------------------------------------------------------------------
+
+  [F80]  (8 circuits)
+  baseline                      713      914   -28.2%        323        270     +0.0%    0.02
+  zx_global_naive               713      792   -11.1%        380        159    +40.9%    0.09
+
+  [F90]  (8 circuits)
+  baseline                     1362     1852   -36.0%        728        518     +0.0%    0.04
+  zx_global_naive              1362     1744   -28.1%        929        323    +37.7%    0.18
+
+  [F95]  (8 circuits)
+  baseline                     2653     3704   -39.6%       1517       1002     +0.0%    0.09
+  zx_global_naive              2653     3425   -29.1%       1822        631    +37.1%    0.37
+
+  [ALL]  (24 circuits)
+  baseline                     1576     2157   -36.9%        856        597     +0.0%    0.05
+  zx_global_naive              1576     1987   -26.1%       1044        371    +37.8%    0.21
+
+----------------------------------------------------------------------------------------------------
+  2) Comparaison AVANT (opt=2) / APRÈS (opt=3)  — zx_global_naive, 24 circuits
+----------------------------------------------------------------------------------------------------
+
+  Référence AVANT : benchmark_results_partiel.csv (optimize_global_naive avec opt=2)
+  Référence APRÈS : benchmark_results_post_opt3.csv  (optimize_global_naive avec opt=3)
+
+  Métrique                Avant (opt=2)  Après (opt=3)        Delta
+  ----------------------------------------------------------------
+
+  [baseline]
+    gates_after                 2156.67        2156.67        +0.0%
+    cx_after                     856.17         856.17        +0.0%
+    rz_after                     596.75         596.75        +0.0%
+    compile_time_s                 0.07           0.05       -32.2%
+
+  [zx_global_naive]
+    gates_after                 1987.50        1986.92        -0.0%
+    cx_after                    1043.62        1043.58        -0.0%
+    rz_after                     371.25         371.00        -0.1%
+    compile_time_s                 0.30           0.21       -29.2%
+
+----------------------------------------------------------------------------------------------------
+  3) Vérification des attendus
+----------------------------------------------------------------------------------------------------
+
+  CX après routing vs baseline routing :
+    Avant  (opt=2) : 1044  (+21.9% vs baseline 856)
+    Après  (opt=3) : 1044  (+21.9% vs baseline 856)
+    Attendu : réduction du surcoût de ~+22% vers ~+7%
+
+  Rz après routing :
+    Avant  (opt=2) : 371  (37.8% réduction vs original)
+    Après  (opt=3) : 371  (37.8% réduction vs original)
+    Attendu : stable (~-37%)
+
+  Gates totaux après routing :
+    Avant  (opt=2) : 1988
+    Après  (opt=3) : 1987  (-0.0% vs avant)
+    Attendu : baisse (moins de CX = moins de gates)
+
+  Temps de compilation :
+    Avant  (opt=2) : 0.300s
+    Après  (opt=3) : 0.212s  (-29.2% vs avant)
+    Attendu : comparable ou meilleur
+
+----------------------------------------------------------------------------------------------------
+  4) Verdict
+----------------------------------------------------------------------------------------------------
+
+  Verdict : REVERT
+  Raison  : ni gate_count ni CX n'ont baissé — aucun bénéfice mesurable
+
+  gates_after  : 1988 → 1987  (-0.0%)
+  cx_after     : 1044 → 1044  (-0.0%)
+  rz_after     : 371 → 371  (-0.1%)
+  temps        : 0.300s → 0.212s  (-29.2%)
+
+====================================================================================================

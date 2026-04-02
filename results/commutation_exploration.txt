@@ -1,0 +1,130 @@
+====================================================================================================
+  EXPLORATION COMMUTATION/FUSION POST-ROUTING — circuits ML (24 circuits)
+====================================================================================================
+
+  Pipeline de base : zx_global_naive + routing (Nighthawk)
+  Les passes P1-Pcomb sont appliquées sur le circuit FINAL (après routing).
+  commute_and_cancel() est déjà dans le pipeline, mais AVANT swap1().
+  Objectif : quantifier le potentiel résiduel post-routing.
+
+  24 circuits ML chargés depuis benchmark_suite.txt
+
+----------------------------------------------------------------------------------------------------
+  PHASE 1 — Circuits finaux : analyse structurelle
+----------------------------------------------------------------------------------------------------
+
+
+  Circuits réussis : 24/24
+  Paires Rz consécutives (total) : 0
+  Paires CX adjacentes annulables (total) : 0
+
+  Moyennes sur circuit final (zx_global_naive) :
+    gates   : 1508.9
+    cx      : 149.7
+    swap    : 688.1  (≡ 2064.2 cx équivalents)
+    rz_nc   : 257.7
+    rz_consec/circuit : 0.0
+    cx_adj/circuit    : 0.0
+
+----------------------------------------------------------------------------------------------------
+  PHASE 2 — Gains par passe (appliquées sur le circuit FINAL)
+----------------------------------------------------------------------------------------------------
+
+  Passe                    Δgates  Δgates%     Δcx    Δcx%   Δrz_nc  Δrz_nc%   t(ms)  err
+  ---------------------------------------------------------------------------------------
+  P1_CXCancel                +0.0    +0.0%    +0.0   +0.0%     +0.0    +0.0%     0.9    0
+  P2_Opt1q                  -15.6    -1.0%    +0.0   +0.0%     +0.0    +0.0%     0.9    0
+  P3_CommCancel              +0.0    +0.0%    +0.0   +0.0%     +0.0    +0.0%     1.6    0
+  P4_opt3_notopo           -703.6   -46.6%    +0.0   +0.0%     +0.0    +0.0%     7.9    0
+  P4b_opt3_topo            -453.5   -30.1%  +219.2 +146.5%     +0.0    +0.0%    22.4    0
+  P5_RzFusion                +0.0    +0.0%    +0.0   +0.0%     +0.0    +0.0%     8.3    0
+  Pcomb                     -15.6    -1.0%    +0.0   +0.0%     +0.0    +0.0%    12.7    0
+
+----------------------------------------------------------------------------------------------------
+  PHASE 3 — Pcomb (P5→P1→P3→P2) détail par fidélité
+----------------------------------------------------------------------------------------------------
+
+  [F80]  (8 circuits)
+    gates : 626 → 620  (-1.0%)
+    cx    : 65 → 65  (+0.0%)
+    rz_nc : 116 → 116  (+0.0%)
+
+  [F90]  (8 circuits)
+    gates : 1288 → 1276  (-1.0%)
+    cx    : 128 → 128  (+0.0%)
+    rz_nc : 222 → 222  (+0.0%)
+
+  [F95]  (8 circuits)
+    gates : 2612 → 2584  (-1.1%)
+    cx    : 256 → 256  (+0.0%)
+    rz_nc : 436 → 436  (+0.0%)
+
+  [ALL]  (24 circuits)
+    gates : 1509 → 1493  (-1.0%)
+    cx    : 150 → 150  (+0.0%)
+    rz_nc : 258 → 258  (+0.0%)
+
+----------------------------------------------------------------------------------------------------
+  PHASE 4 — Comparaison : baseline | zx_global | zx_global+Pcomb (ALL 24)
+----------------------------------------------------------------------------------------------------
+
+  Métrique       baseline    zx_global   vs_bl     zx+Pcomb   vs_bl   vs_zx
+  ------------------------------------------------------------------------------
+  gates            2156.7       1508.9  -30.0%       1493.3  -30.8%   -1.0%
+  cx                153.5        149.7   -2.5%        149.7   -2.5%   +0.0%
+  rz_nc             596.8        257.7  -56.8%        257.7  -56.8%   +0.0%
+
+----------------------------------------------------------------------------------------------------
+  PHASE 5 — Diagnostic : sources de gain potentiel
+----------------------------------------------------------------------------------------------------
+
+  Paires Rz consécutives dans circuits finaux : 0 total, 0.0/circuit
+  Paires CX adjacentes annulables : 0 total, 0.0/circuit
+
+  AVERTISSEMENT P4_opt3_notopo :
+  Sans coupling_map, Qiskit peut absorber les SWAPs en renommant les qubits.
+  Le gain apparent est un artefact : le circuit résultant viole la topologie Nighthawk.
+  P4b_opt3_topo (avec coupling_map) donne le gain RÉEL avec contrainte topologique.
+
+  Classement des passes par Δgates moyen (négatif = réduction) :
+    P4_opt3_notopo           Δgates=-703.6  (24 circuits OK) [ARTEFACT routing]
+    P4b_opt3_topo            Δgates=-453.5  (24 circuits OK)
+    P2_Opt1q                 Δgates=-15.6  (24 circuits OK)
+    Pcomb                    Δgates=-15.6  (24 circuits OK)
+    P1_CXCancel              Δgates=+0.0  (24 circuits OK)
+    P3_CommCancel            Δgates=+0.0  (24 circuits OK)
+    P5_RzFusion              Δgates=+0.0  (24 circuits OK)
+
+----------------------------------------------------------------------------------------------------
+  VERDICT
+----------------------------------------------------------------------------------------------------
+
+  AVERTISSEMENT P4b_opt3_topo :
+  CX augmente de +146.5% (+219.2 CX/circuit).
+  Avec coupling_map + opt=3, Qiskit re-route le circuit.
+  Ce n'est pas du polishing — c'est un routing alternatif.
+  La réduction gates (-453.5) vient de SWAPs→CX×3 + annulation,
+  pas d'une simplification des gates logiques.
+  => P4b EXCLU du verdict (re-routing, pas polishing).
+
+  Structure des circuits finaux (zx_global_naive) :
+    SWAP gates : 688/circuit = 46% du total des gates
+    CX gates   : 150/circuit = 10%
+    autres (Rz,sx,x) : 671/circuit = 44%
+    => Le routing domine. SWAP = 2064 CX-équivalents/circuit.
+
+  Gain maximal (passes de polishing valides, sans re-routing) :
+    Meilleure passe : P2_Opt1q  (1.0%)
+
+  VERDICT : Gain réel maximal = 1.0% — seuil 2% NON atteint.
+  => ÉTAPE 2 (polishing commutation/fusion) NON justifiée.
+
+  Raison : Le pipeline commute_and_cancel() (avant routing) est déjà optimal :
+    - 0 paires Rz consécutives dans les circuits finaux
+    - 0 paires CX adjacentes annulables
+    - Le routing (swap1) n'introduit pas de nouvelles opportunités de fusion
+
+  Vrai goulot d'étranglement : routing (SWAP = 688/circuit, 46% du total).
+  Pour réduire davantage, il faudrait améliorer le routing, pas ajouter du polishing.
+
+====================================================================================================

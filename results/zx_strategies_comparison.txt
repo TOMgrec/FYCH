@@ -1,0 +1,129 @@
+==============================================================================================================
+  EXPLORATION DES STRATEGIES ZX — impact topologique et CX apres routing (24 circuits ML)
+==============================================================================================================
+
+  Hypothese : full_reduce reorganise la topologie, causant +21.9% CX apres routing.
+  Test : 5 strategies de simplification ZX, mesurees pre-routing et post-routing.
+  Topologie : Nighthawk 10 qubits (chaine lineaire 0-1-2-...-9)
+
+--------------------------------------------------------------------------------------------------------------
+  A) Resultats PRE-ROUTING — moyennes sur 24 circuits
+--------------------------------------------------------------------------------------------------------------
+
+  Strategie                  N_OK    gates     cx     rz  pairs  jaccard  new_pairs  hors_topo    t(s)
+  -------------------------------------------------------------------------------------------------------
+  Original (IBM basis)         24     1576    154    597     31    1.000          0          —       —
+  S1_full_reduce               24     1132    181    371     32    0.627        7.4       25.6    0.12
+  S2_teleport_reduce           24      878    124    257     31    1.000        0.0       23.7    0.18
+  S3_interior_clifford         24     1062    166    361     32    0.643        6.9       24.5    0.09
+  S4_clifford_simp             24     1062    166    361     32    0.643        6.9       24.5    0.10
+  S5_spider_id_only            24      805    150    258     31    1.000        0.0       23.7    0.10
+
+--------------------------------------------------------------------------------------------------------------
+  A.bis) Resultats PRE-ROUTING — par niveau de fidelite
+--------------------------------------------------------------------------------------------------------------
+
+  [F80]
+    Strategie                    gates     cx     rz  jaccard  hors_topo
+    ----------------------------------------------------------------------
+    Original                       713     67    270    1.000          —
+    S1_full_reduce                 513     86    159    0.453       18.4
+    S2_teleport_reduce             392     52    114    1.000       14.6
+    S3_interior_clifford           459     74    147    0.474       15.2
+    S4_clifford_simp               459     74    147    0.474       15.2
+    S5_spider_id_only              367     65    116    1.000       14.6
+
+  [F90]
+    Strategie                    gates     cx     rz  jaccard  hors_topo
+    ----------------------------------------------------------------------
+    Original                      1362    132    518    1.000          —
+    S1_full_reduce                 980    158    323    0.594       25.9
+    S2_teleport_reduce             753    106    221    1.000       24.4
+    S3_interior_clifford           924    147    313    0.606       25.0
+    S4_clifford_simp               924    147    313    0.606       25.0
+    S5_spider_id_only              696    128    222    1.000       24.4
+
+  [F95]
+    Strategie                    gates     cx     rz  jaccard  hors_topo
+    ----------------------------------------------------------------------
+    Original                      2653    261   1002    1.000          —
+    S1_full_reduce                1902    300    632    0.834       32.5
+    S2_teleport_reduce            1490    213    435    1.000       32.1
+    S3_interior_clifford          1805    278    622    0.849       33.4
+    S4_clifford_simp              1805    278    622    0.849       33.4
+    S5_spider_id_only             1353    256    436    1.000       32.1
+
+--------------------------------------------------------------------------------------------------------------
+  B) Resultats POST-ROUTING — moyennes sur 24 circuits
+--------------------------------------------------------------------------------------------------------------
+
+  Strategie                  N_OK    gates     cx     rz rz_reduc    t(s)
+  ----------------------------------------------------------------------
+  S1_full_reduce               24     1988   1044    371    37.8%    0.20
+  S2_teleport_reduce           24     1449    690    257    57.0%    0.25
+  S5_spider_id_only            24     1509    838    258    56.8%    0.14
+  baseline                     24     2157    856    597     0.0%    0.04
+
+--------------------------------------------------------------------------------------------------------------
+  B.bis) Resultats POST-ROUTING — par niveau de fidelite
+--------------------------------------------------------------------------------------------------------------
+
+  [F80]
+  Strategie                  N_OK    gates     cx     rz rz_reduc    t(s)
+    --------------------------------------------------------------------
+  S1_full_reduce                8      792    380    159    40.9%    0.09
+  S2_teleport_reduce            8      598    256    114    57.9%    0.10
+  S5_spider_id_only             8      628    319    116    57.2%    0.06
+  baseline                      8      914    323    270     0.0%    0.02
+
+  [F90]
+  Strategie                  N_OK    gates     cx     rz rz_reduc    t(s)
+    --------------------------------------------------------------------
+  S1_full_reduce                8     1744    929    323    37.7%    0.17
+  S2_teleport_reduce            8     1232    581    221    57.3%    0.20
+  S5_spider_id_only             8     1289    710    222    57.3%    0.11
+  baseline                      8     1852    728    518     0.0%    0.03
+
+  [F95]
+  Strategie                  N_OK    gates     cx     rz rz_reduc    t(s)
+    --------------------------------------------------------------------
+  S1_full_reduce                8     3426   1822    632    37.0%    0.34
+  S2_teleport_reduce            8     2515   1231    435    56.6%    0.47
+  S5_spider_id_only             8     2609   1484    436    56.5%    0.24
+  baseline                      8     3704   1517   1002     0.0%    0.07
+
+--------------------------------------------------------------------------------------------------------------
+  C) Correlation jaccard <-> CX apres routing
+--------------------------------------------------------------------------------------------------------------
+
+  Strategie                  jaccard  CX_post
+  ---------------------------------------------
+  S1_full_reduce               0.627     1044
+  S2_teleport_reduce           1.000      690
+  S5_spider_id_only            1.000      838
+  baseline                     1.000      856
+
+  Interpretation :
+    Si jaccard plus eleve => CX_post plus bas : hypothese CONFIRMEE
+    Si pas de correlation : le surcoüt CX vient d'ailleurs
+
+--------------------------------------------------------------------------------------------------------------
+  D) Analyse du trade-off et recommandation
+--------------------------------------------------------------------------------------------------------------
+
+  Front de Pareto (non-domine = meilleur sur au moins une metrique sans etre pire sur toutes) :
+
+    S1_full_reduce            gates=1988  cx=1044  rz=371  [DOMINE]  (domine par S5_spider_id_only)
+    S2_teleport_reduce        gates=1449  cx=690  rz=257  [PARETO]
+    S5_spider_id_only         gates=1509  cx=838  rz=258  [DOMINE]  (domine par S2_teleport_reduce)
+
+  Meilleur CX apres routing : S2_teleport_reduce
+    CX = 690  (baseline = 856, S1 = 1044)
+    vs baseline : -19.5%
+    vs S1       : -33.9%
+
+  VERDICT : CAS 1 — Une strategie domine S1 ET fait mieux que baseline en CX.
+  => Recommander le remplacement de full_reduce.
+  => Strategie recommandee : S2_teleport_reduce
+
+==============================================================================================================

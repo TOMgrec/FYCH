@@ -3,6 +3,9 @@ from src.core.circuit import Circuit, Op, Gate, SWAP
 from src.utils.linked_list import LinkedList, Node
 from abc import ABC, abstractmethod
 from typing import Iterable, Self, Type, Callable
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class ParallelOp:
@@ -496,12 +499,12 @@ class IterParallel:
 def valid_parallel_conv(circuit: Circuit) -> bool:
     from qiskit.quantum_info import Operator
     cq1 = circuit.to_qiskit()
-    print(cq1)
+    logger.debug(str(cq1))
     try:
         pcirc = ParallelCircuit.from_oplist(circuit.get_ops())
     except ValueError as e:
-        print(e.args[0])
-        print("Ignore : porte à 3 qubits")
+        logger.warning(str(e.args[0]))
+        logger.debug("Ignore : porte à 3 qubits")
         return True
     c2 = Circuit(circuit.nbqubits, circuit.topo)
     c2.ops = pcirc.to_oplist()

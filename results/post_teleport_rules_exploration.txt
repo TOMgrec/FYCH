@@ -1,0 +1,112 @@
+====================================================================================================
+  EXPLORATION AXE A — regles additionnelles post-teleport_reduce (24 circuits ML)
+====================================================================================================
+
+  Hypothese : apres teleport_reduce, on peut appliquer des regles supplementaires
+  (spider fusion, id removal, etc.) pour reduire encore les Rz/gates,
+  tout en gardant un jaccard proche de 1.0.
+
+----------------------------------------------------------------------------------------------------
+  1) Resultats PRE-ROUTING — moyennes sur 24 circuits
+----------------------------------------------------------------------------------------------------
+
+  Strategie                       N_OK  gates     cx     rz  jaccard   new  h_topo    t(s)
+  ----------------------------------------------------------------------------------------
+  Original (IBM basis)              24   1576    154    597    1.000     0      —       —
+  T0_teleport_only                  24    878    124    257    1.000     0     24    0.40
+  T1_teleport+spider                24    805    150    258    1.000     0     24    0.42
+  T2_teleport+spider+id             24    805    150    258    1.000     0     24    0.39
+  T3_teleport+interior_cliff     0 circuits OK
+  T4_teleport+phase_block        0 circuits OK
+
+----------------------------------------------------------------------------------------------------
+  1.bis) Resultats PRE-ROUTING — par niveau de fidelite
+----------------------------------------------------------------------------------------------------
+
+  [F80]
+    Strategie                      gates     cx     rz  jaccard
+    ------------------------------------------------------------
+    T0_teleport_only                 392     52    114    1.000
+    T1_teleport+spider               367     65    116    1.000
+    T2_teleport+spider+id            367     65    116    1.000
+
+  [F90]
+    Strategie                      gates     cx     rz  jaccard
+    ------------------------------------------------------------
+    T0_teleport_only                 753    106    221    1.000
+    T1_teleport+spider               696    128    222    1.000
+    T2_teleport+spider+id            696    128    222    1.000
+
+  [F95]
+    Strategie                      gates     cx     rz  jaccard
+    ------------------------------------------------------------
+    T0_teleport_only                1490    213    435    1.000
+    T1_teleport+spider              1353    256    436    1.000
+    T2_teleport+spider+id           1353    256    436    1.000
+
+----------------------------------------------------------------------------------------------------
+  2) Filtre jaccard >= 0.95 pour phase 2
+----------------------------------------------------------------------------------------------------
+
+  T0_teleport_only               jaccard=1.000  [QUALIFIE]
+  T1_teleport+spider             jaccard=1.000  [QUALIFIE]
+  T2_teleport+spider+id          jaccard=1.000  [QUALIFIE]
+  T3_teleport+interior_cliff     jaccard=0.000  [EXCLU]
+  T4_teleport+phase_block        jaccard=0.000  [EXCLU]
+
+----------------------------------------------------------------------------------------------------
+  3) Resultats POST-ROUTING — moyennes sur 24 circuits
+----------------------------------------------------------------------------------------------------
+
+  Strategie                       N_OK  gates     cx     rz    t(s)
+  ----------------------------------------------------------------------
+  T0_teleport_only                  24   1449    690    257    0.32
+  T1_teleport+spider                24   1509    838    258    0.33
+  T2_teleport+spider+id             24   1509    838    258    0.33
+
+----------------------------------------------------------------------------------------------------
+  3.bis) Resultats POST-ROUTING — par niveau de fidelite
+----------------------------------------------------------------------------------------------------
+
+  [F80]
+  Strategie                       N_OK  gates     cx     rz    t(s)
+  ----------------------------------------------------------------------
+  T0_teleport_only                   8    598    256    114    0.16
+  T1_teleport+spider                 8    628    319    116    0.18
+  T2_teleport+spider+id              8    628    319    116    0.17
+
+  [F90]
+  Strategie                       N_OK  gates     cx     rz    t(s)
+  ----------------------------------------------------------------------
+  T0_teleport_only                   8   1232    581    221    0.28
+  T1_teleport+spider                 8   1289    710    222    0.30
+  T2_teleport+spider+id              8   1289    710    222    0.29
+
+  [F95]
+  Strategie                       N_OK  gates     cx     rz    t(s)
+  ----------------------------------------------------------------------
+  T0_teleport_only                   8   2515   1231    435    0.52
+  T1_teleport+spider                 8   2609   1484    436    0.49
+  T2_teleport+spider+id              8   2609   1484    436    0.53
+
+----------------------------------------------------------------------------------------------------
+  4) Comparaison vs T0 (teleport_reduce seul = pipeline actuel)
+----------------------------------------------------------------------------------------------------
+
+  Strategie                         gates       cx       rz      Δgates        Δcx        Δrz   verdict
+  ----------------------------------------------------------------------------------------------------
+  T0_teleport_only                   1449      690      257       +0.0%      +0.0%      +0.0%  BASELINE
+  T1_teleport+spider                 1509      838      258       +4.1%     +21.5%      +0.4%    DOMINE
+  T2_teleport+spider+id              1509      838      258       +4.1%     +21.5%      +0.4%    DOMINE
+
+----------------------------------------------------------------------------------------------------
+  5) VERDICT FINAL
+----------------------------------------------------------------------------------------------------
+
+  CAS 3 : Aucune strategie ne fait mieux que T0.
+  => teleport_reduce seul est optimal pour les circuits ML.
+  => Ne rien modifier. Documenter dans le changelog.
+
+  => Passer directement a l'Axe B (ameliorer le pipeline Clifford+T).
+
+====================================================================================================

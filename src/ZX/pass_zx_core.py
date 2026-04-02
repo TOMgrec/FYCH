@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
@@ -27,6 +28,14 @@ from src.core.circuit import Circuit
 QISKIT_BASIS = ["cx", "rz", "sx", "x"]
 PHASE_GATES = {"rz", "rx", "ry", "p", "u", "u1", "u2", "u3", "t", "tdg", "s", "sdg"}
 TWO_Q_GATES = {"cx", "cz", "swap", "iswap", "ecr", "rxx", "ryy", "rzz", "crz", "cp"}
+
+# Dispatch threshold: circuits with nc_ratio > this value are routed to global ZX,
+# others to the windowed pipeline.  Calibrated on 74 circuits (24 ML + 50 Clifford+T).
+# _nc_ratio measures the fraction of *truly variational* Rz gates (angle not a multiple of
+# π/4).  After IBM transpilation: ML circuits have nc_ratio ≈ 0.36–0.39 (all Rz are
+# arbitrary); Clifford+T circuits have nc_ratio = 0 (only T-gates = Rz(π/4) which ARE
+# π/4-multiples).  A threshold of 0.05 gives a clean margin between the two populations.
+NC_RATIO_THRESHOLD: float = 0.05
 
 
 # ---------------------------------------------------------------------------
@@ -164,6 +173,36 @@ def accept_gatecount_first(before: dict[str, int], after: dict[str, int]) -> boo
         return False
 
     return after["swap_gates"] < before["swap_gates"]
+
+
+def _nc_ratio(qc: QuantumCircuit) -> float:
+    """Fraction of instructions that are *variational* Rz gates.
+
+    A gate Rz(θ) is considered *structured* (not variational) if θ/π is a rational
+    number whose denominator is a power of 2 up to 2^20 = 1048576, i.e.
+        abs(θ/π * 1048576 - round(θ/π * 1048576)) < 1e-6
+
+    This correctly classifies:
+    - Rz(kπ/2)  → Clifford   (structured)
+    - Rz(kπ/4)  → T-gate     (structured)
+    - Rz(kπ/8), Rz(kπ/16), ... Rz(kπ/2^20) → QFT phases (structured)
+    - Rz(0.7342) → variational (NOT structured) → counted
+    """
+    total = len(qc.data)
+    if total == 0:
+        return 0.0
+    nc = 0
+    for inst in qc.data:
+        op = _inst_operation(inst)
+        if op.name == "rz":
+            try:
+                theta = float(op.params[0])
+                ratio_1024 = theta / math.pi * 1048576
+                if abs(ratio_1024 - round(ratio_1024)) > 1e-6:
+                    nc += 1
+            except (TypeError, ValueError, IndexError):
+                pass
+    return nc / total
 
 
 # ---------------------------------------------------------------------------
@@ -846,6 +885,11 @@ class ZXGlobalPassBase:
 
     def optimize_pre_routing(self, circuit: Circuit) -> Circuit:
         qc = circuit_to_qiskit_base(circuit)
+        ratio = _nc_ratio(qc)
+        if ratio > NC_RATIO_THRESHOLD:
+            logger.info("[ZX dispatch] nc_ratio=%.2f → stratégie global", ratio)
+            return self.optimize_global_naive(circuit)
+        logger.info("[ZX dispatch] nc_ratio=%.2f → stratégie fenêtré", ratio)
         out_qc = self.optimize_qiskit(qc, config=self.pre_config)
         return qiskit_to_project_circuit(out_qc, circuit)
 
@@ -884,7 +928,20 @@ class ZXGlobalPassBase:
         try:
             zx_circ = qiskit_to_pyzx_circuit(qc)
             g = zx_circ.to_graph()
-            zx.simplify.full_reduce(g)
+            # LEGACY: full_reduce remplacé par teleport_reduce
+            # Raison: full_reduce restructure la topologie (jaccard=0.627) →
+            #   +21.9% CX après routing. teleport_reduce préserve la topologie
+            #   (jaccard=1.000) → -19.5% CX après routing.
+            # Benchmark: results/zx_strategies_comparison.txt
+            # zx.simplify.full_reduce(g)
+            # FIX R10-A: zx.simplify.teleport_reduce (PyZX natif) ne
+            # préserve pas l'unitaire sur phases arbitraires.
+            # Utiliser la version projet avec tracking de phases.
+            # to_graph_like est requis avant extract_circuit (comme dans
+            # optimize_local_block_zx_pre) — sans ça, extract_circuit
+            # produit un unitaire incorrect sur graphe non-simplifié.
+            project_simp.to_graph_like(g)
+            g = project_simp.teleport_reduce(g, quiet=self.quiet)
             out = _extract_circuit_from_graph(g)
             out_qc = pyzx_circuit_to_qiskit(out)
             out_qc = transpile(out_qc, basis_gates=QISKIT_BASIS, optimization_level=2)

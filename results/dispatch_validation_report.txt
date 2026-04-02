@@ -1,0 +1,136 @@
+====================================================================================================
+VALIDATION DU DISPATCH nc_ratio — optimize_pre_routing
+NC_RATIO_THRESHOLD = 0.05
+====================================================================================================
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  A) Circuits ML  (24 circuits, stratégie attendue : global)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Circuit                                         q avant après     Δ%   t(s)     strat  bl_global  bl_fenêtré
+  ------------------------------------------------------------------------------------------------
+  ML/data_folder/0                               10   659   389  +41.0%   0.09s    global        389         659
+  ML/data_folder/1000                            10   749   448  +40.2%   0.10s    global        448         749
+  ML/data_folder/0                               10   688   466  +32.3%   0.09s    global        389         659
+  ML/data_folder/0                               10   645   528  +18.1%   0.09s    global        389         659
+  ML/data_folder/0                               10   759   512  +32.5%   0.11s    global        389         659
+  ML/data_folder/0                               10   754   505  +33.0%   0.10s    global        389         659
+  ML/data_folder/0                               10   748   480  +35.8%   0.07s    global        389         659
+  ML/data_folder/5000                            10   701   495  +29.4%   0.07s    global        495         701
+  ML/data_folder/0                               10  1321   950  +28.1%   0.14s    global        389         659
+  ML/data_folder/2000                            10  1438   930  +35.3%   0.18s    global        930        1438
+  ML/data_folder/0                               10  1303  1002  +23.1%   0.19s    global        389         659
+  ML/data_folder/0                               10  1357   924  +31.9%   0.18s    global        389         659
+  ML/data_folder/0                               10  1338   947  +29.2%   0.18s    global        389         659
+  ML/data_folder/0                               10  1376   916  +33.4%   0.17s    global        389         659
+  ML/data_folder/0                               10  1371   929  +32.2%   0.17s    global        389         659
+  ML/data_folder/3000                            10  1390   971  +30.1%   0.18s    global        971        1390
+  ML/data_folder/0                               10  2692  1804  +33.0%   0.42s    global        389         659
+  ML/data_folder/500                             10  2699  1959  +27.4%   0.33s    global       1959        2699
+  ML/data_folder/0                               10  2697  1817  +32.6%   0.30s    global        389         659
+  ML/data_folder/0                               10  2667  1884  +29.4%   0.30s    global        389         659
+  ML/data_folder/0                               10  2560  1917  +25.1%   0.29s    global        389         659
+  ML/data_folder/0                               10  2681  1888  +29.6%   0.36s    global        389         659
+  ML/data_folder/0                               10  2611  1783  +31.7%   0.42s    global        389         659
+  ML/data_folder/2000                            10  2617  1860  +28.9%   0.41s    global        930        1438
+
+  Réduction moyenne gates (ML) : +31.0%
+  Circuits dirigés vers global : 24/24
+  Verdict (réduction ≥ 25%) : ✓ PASS
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  B) Circuits Clifford+T  (50 circuits, stratégie attendue : fenêtré)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  Circuit                                         q avant après     Δ%   t(s)     strat  bl_global  bl_fenêtré
+  ------------------------------------------------------------------------------------------------
+  CT/Fast/Adder8_before                          23   593   555   +6.4%   0.14s  windowed        625         555
+  CT/Fast/barenco_tof_10_before                  19   501   463   +7.6%   0.14s  windowed        858         463
+  CT/Fast/barenco_tof_3_before                    5    67    64   +4.5%   0.07s  windowed        116          64
+  CT/Fast/barenco_tof_4_before                    7   129   121   +6.2%   0.09s  windowed        255         121
+  CT/Fast/barenco_tof_5_before                    9   191   178   +6.8%   0.08s  windowed        335         178
+  CT/Fast/csla_mux_3_original_before             15   194   197   -1.6%   0.14s  windowed        584         197
+  CT/Fast/csum_mux_9_corrected_before            30   459   447   +2.6%   0.14s  windowed       1132         447
+  CT/Fast/gf2^4_mult_before                      12   246   233   +5.3%   0.13s  windowed        945         233
+  CT/Fast/gf2^5_mult_before                      15   374   353   +5.6%   0.10s  windowed       1226         353
+  CT/Fast/gf2^6_mult_before                      18   528   497   +5.9%   0.12s  windowed       2257         497
+  CT/Fast/gf2^7_mult_before                      21   708   665   +6.1%   0.14s  windowed       3109         665
+  CT/Fast/mod5_4_before                           5    71    68   +4.2%   0.06s  windowed         77          68
+  CT/Fast/mod_mult_55_before                      9   140   135   +3.6%   0.10s  windowed        348         135
+  CT/Fast/mod_red_21_before                      11   304   285   +6.2%   0.15s  windowed        596         285
+  CT/Fast/qcla_adder_10_before                   36   579   542   +6.4%   0.19s  windowed       1363         542
+  CT/Fast/qcla_com_7_before                      24   483   444   +8.1%   0.16s  windowed        861         444
+  CT/Fast/QFT16_before                           16   603   603   +0.0%   0.09s  windowed       1103         603
+  CT/Fast/QFT8_before                             8   157   136  +13.4%   0.13s  windowed        338         136
+  CT/Fast/QFTAdd8_before                         16   493   493   +0.0%   0.12s  windowed        873         493
+  CT/Fast/rc_adder_6_before                      14   230   214   +7.0%   0.17s  windowed        491         214
+  CT/Fast/tof_10_before                          19   306   290   +5.2%   0.13s  windowed        668         290
+  CT/Fast/tof_3_before                            5    54    52   +3.7%   0.06s  windowed        100          52
+  CT/Fast/tof_4_before                            7    90    86   +4.4%   0.07s  windowed        164          86
+  CT/Fast/tof_5_before                            9   126   120   +4.8%   0.07s  windowed        227         120
+  CT/Fast/vbe_adder_3_before                     10   156   139  +10.9%   0.14s  windowed        233         139
+  CT/Arithmetic_and_Toffoli/barenco_tof_10_before  19   501   463   +7.6%   0.12s  windowed        858         463
+  CT/Arithmetic_and_Toffoli/barenco_tof_3_before   5    67    64   +4.5%   0.04s  windowed        116          64
+  CT/Arithmetic_and_Toffoli/barenco_tof_4_before   7   129   121   +6.2%   0.06s  windowed        255         121
+  CT/Arithmetic_and_Toffoli/barenco_tof_5_before   9   191   178   +6.8%   0.07s  windowed        335         178
+  CT/Arithmetic_and_Toffoli/csla_mux_3_original_before  15   194   197   -1.6%   0.07s  windowed        584         197
+  CT/Arithmetic_and_Toffoli/csum_mux_9_corrected_before  30   459   447   +2.6%   0.11s  windowed       1132         447
+  CT/Arithmetic_and_Toffoli/gf2^4_mult_before    12   246   233   +5.3%   0.10s  windowed        945         233
+  CT/Arithmetic_and_Toffoli/gf2^5_mult_before    15   374   353   +5.6%   0.12s  windowed       1226         353
+  CT/Arithmetic_and_Toffoli/gf2^6_mult_before    18   528   497   +5.9%   0.14s  windowed       2257         497
+  CT/Arithmetic_and_Toffoli/gf2^7_mult_before    21   708   665   +6.1%   0.17s  windowed       3109         665
+  CT/Arithmetic_and_Toffoli/mod5_4_before         5    71    68   +4.2%   0.04s  windowed         77          68
+  CT/Arithmetic_and_Toffoli/mod_mult_55_before    9   140   135   +3.6%   0.07s  windowed        348         135
+  CT/Arithmetic_and_Toffoli/mod_red_21_before    11   304   285   +6.2%   0.09s  windowed        596         285
+  CT/Arithmetic_and_Toffoli/qcla_adder_10_before  36   579   542   +6.4%   0.13s  windowed       1363         542
+  CT/Arithmetic_and_Toffoli/qcla_com_7_before    24   483   444   +8.1%   0.11s  windowed        861         444
+  CT/Arithmetic_and_Toffoli/rc_adder_6_before    14   230   214   +7.0%   0.07s  windowed        491         214
+  CT/Arithmetic_and_Toffoli/tof_10_before        19   306   290   +5.2%   0.09s  windowed        668         290
+  CT/Arithmetic_and_Toffoli/tof_3_before          5    54    52   +3.7%   0.04s  windowed        100          52
+  CT/Arithmetic_and_Toffoli/tof_4_before          7    90    86   +4.4%   0.05s  windowed        164          86
+  CT/Arithmetic_and_Toffoli/tof_5_before          9   126   120   +4.8%   0.06s  windowed        227         120
+  CT/Arithmetic_and_Toffoli/vbe_adder_3_before   10   156   139  +10.9%   0.07s  windowed        233         139
+  CT/QFT_and_Adders/Adder8_before                23   593   555   +6.4%   0.14s  windowed        625         555
+  CT/QFT_and_Adders/QFT16_before                 16   603   504  +16.4%   0.15s  windowed       1103         504
+  CT/QFT_and_Adders/QFT8_before                   8   157   136  +13.4%   0.08s  windowed        338         136
+  CT/QFT_and_Adders/QFTAdd8_before               16   493   451   +8.5%   0.22s  windowed        873         451
+
+  Réduction moyenne gates (Clifford+T) : +5.8%
+  Circuits dirigés vers fenêtré : 50/50
+  Circuits mis-routés vers global (dégradation) : 0/50
+  Total régressions (baseline + mis-routage) : 0/50
+  Verdict (zéro régression) : ✓ PASS
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  C) Cas limites — circuits proches du seuil (0.25 ≤ nc_ratio ≤ 0.45)
+────────────────────────────────────────────────────────────────────────────────────────────────────
+  ML/data_folder/0                               nc_ratio=0.388  cat=ML  strat=global  gates 659→389
+  ML/data_folder/1000                            nc_ratio=0.378  cat=ML  strat=global  gates 749→448
+  ML/data_folder/0                               nc_ratio=0.387  cat=ML  strat=global  gates 688→466
+  ML/data_folder/0                               nc_ratio=0.388  cat=ML  strat=global  gates 645→528
+  ML/data_folder/0                               nc_ratio=0.391  cat=ML  strat=global  gates 759→512
+  ML/data_folder/0                               nc_ratio=0.377  cat=ML  strat=global  gates 754→505
+  ML/data_folder/0                               nc_ratio=0.360  cat=ML  strat=global  gates 748→480
+  ML/data_folder/5000                            nc_ratio=0.364  cat=ML  strat=global  gates 701→495
+  ML/data_folder/0                               nc_ratio=0.385  cat=ML  strat=global  gates 1321→950
+  ML/data_folder/2000                            nc_ratio=0.378  cat=ML  strat=global  gates 1438→930
+  ML/data_folder/0                               nc_ratio=0.378  cat=ML  strat=global  gates 1303→1002
+  ML/data_folder/0                               nc_ratio=0.371  cat=ML  strat=global  gates 1357→924
+  ML/data_folder/0                               nc_ratio=0.387  cat=ML  strat=global  gates 1338→947
+  ML/data_folder/0                               nc_ratio=0.387  cat=ML  strat=global  gates 1376→916
+  ML/data_folder/0                               nc_ratio=0.378  cat=ML  strat=global  gates 1371→929
+  ML/data_folder/3000                            nc_ratio=0.383  cat=ML  strat=global  gates 1390→971
+  ML/data_folder/0                               nc_ratio=0.382  cat=ML  strat=global  gates 2692→1804
+  ML/data_folder/500                             nc_ratio=0.378  cat=ML  strat=global  gates 2699→1959
+  ML/data_folder/0                               nc_ratio=0.377  cat=ML  strat=global  gates 2697→1817
+  ML/data_folder/0                               nc_ratio=0.367  cat=ML  strat=global  gates 2667→1884
+  ML/data_folder/0                               nc_ratio=0.375  cat=ML  strat=global  gates 2560→1917
+  ML/data_folder/0                               nc_ratio=0.376  cat=ML  strat=global  gates 2681→1888
+  ML/data_folder/0                               nc_ratio=0.386  cat=ML  strat=global  gates 2611→1783
+  ML/data_folder/2000                            nc_ratio=0.384  cat=ML  strat=global  gates 2617→1860
+
+====================================================================================================
+  D) VERDICT GLOBAL
+====================================================================================================
+  ✓ GARDER la modification : gain ML ≥ 25% ET zéro régression Clifford+T.
+
+  ML    : avg réduction = +31.0%  (24 circuits)
+  CT    : avg réduction = +5.8%  (50 circuits)

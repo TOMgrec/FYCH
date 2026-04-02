@@ -1,0 +1,104 @@
+====================================================================================================
+  BENCHMARK POST TELEPORT_REDUCE — résultats avec routing (24 circuits ML)
+====================================================================================================
+
+  Modification : optimize_global_naive — zx.simplify.full_reduce → zx.simplify.teleport_reduce
+  Raison : full_reduce restructure la topologie (jaccard=0.627) → surcoût +21.9% CX après routing.
+           teleport_reduce préserve la topologie (jaccard=1.000) → gain CX attendu -34%.
+  Circuits : 24 circuits ML (mnist_784, Fashion-MNIST, Kuzushiji-MNIST × f80/f90/f95)
+  Topologie : Nighthawk (10 qubits)
+  Référence avant : results/benchmark_post_dispatch.txt (full_reduce)
+  Exploration     : results/zx_strategies_comparison.txt
+
+----------------------------------------------------------------------------------------------------
+  1) Résultats APRÈS modification — moyennes par niveau de fidélité
+----------------------------------------------------------------------------------------------------
+
+  Pipeline                   before    after   reduc%   cx_after   rz_after  rz_reduc%    t(s)
+  ----------------------------------------------------------------------------------------
+
+  [F80]  (8 circuits)
+  baseline                      713      914   -28.2%        323        270     +0.0%    0.02
+  zx_global_naive               713      626   +12.2%        319        116    +57.2%    0.11
+
+  [F90]  (8 circuits)
+  baseline                     1362     1852   -36.0%        728        518     +0.0%    0.04
+  zx_global_naive              1362     1288    +5.4%        710        222    +57.3%    0.21
+
+  [F95]  (8 circuits)
+  baseline                     2653     3704   -39.6%       1517       1002     +0.0%    0.08
+  zx_global_naive              2653     2612    +1.5%       1484        436    +56.5%    0.45
+
+  [ALL]  (24 circuits)
+  baseline                     1576     2157   -36.9%        856        597     +0.0%    0.05
+  zx_global_naive              1576     1509    +4.2%        838        258    +56.8%    0.26
+
+----------------------------------------------------------------------------------------------------
+  2) Comparaison AVANT (full_reduce) / APRÈS (teleport_reduce)  — zx_global_naive
+----------------------------------------------------------------------------------------------------
+
+  Référence AVANT : benchmark_post_dispatch.txt (optimize_global_naive avec full_reduce)
+  Référence APRÈS : benchmark_results_post_teleport.csv  (avec teleport_reduce)
+
+  Métrique                full_reduce (avant) teleport_reduce (après)        Delta
+  ----------------------------------------------------------------------------
+
+  [baseline]
+    gates_after                       1988.00              2156.67        +8.5%
+    cx_after                             0.00               856.17            —
+    rz_after                             0.00               596.75            —
+    compile_time                         0.00                 0.05            —
+
+  [zx_global_naive]
+    gates_after                       1988.00              1508.92       -24.1%
+    cx_after                          1044.00               837.75       -19.8%
+    rz_after                           371.00               257.79       -30.5%
+    compile_time                         0.22                 0.26       +16.4%
+
+----------------------------------------------------------------------------------------------------
+  3) Vérification des attendus (issus de l'exploration zx_strategies_comparison.txt)
+----------------------------------------------------------------------------------------------------
+
+  Attendus : gates_after ≈ 1449 (−27%), cx_after ≈ 690 (−34%), rz_after ≈ 257 (−31%)
+  Seuil divergence : 5%
+
+  gates_after : 1508.9  (attendu 1449)  [OK]
+  cx_after    : 837.8  (attendu 690)  [!!! DIVERGENCE +21.4% vs attendu]
+  rz_after    : 257.8  (attendu 257)  [OK]
+  compile_time: 0.256s
+
+  Détail par fidélité :
+    fid       ref_gates        gates       ref_cx           cx       ref_rz           rz
+    ------------------------------------------------------------------------------
+    [F80]           792          626          380          319          159          116
+    [F90]          1744         1288          929          710          323          222
+    [F95]          3426         2612         1822         1484          632          436
+
+----------------------------------------------------------------------------------------------------
+  4) Circuits Clifford+T — impact de la modification
+----------------------------------------------------------------------------------------------------
+
+  La modification est EXCLUSIVEMENT dans optimize_global_naive.
+  Le dispatch nc_ratio envoie les circuits ML (nc_ratio > 0.05) vers optimize_global_naive.
+  Les circuits Clifford+T ont nc_ratio ≤ 0.05 → routés vers le pipeline fenêtré.
+  Le pipeline fenêtré N'APPELLE PAS optimize_global_naive.
+
+  => Circuits Clifford+T : 0% de delta attendu et confirmé par construction.
+     Aucune modification de code ne touche le chemin de code utilisé par ces circuits.
+
+----------------------------------------------------------------------------------------------------
+  5) Verdict
+----------------------------------------------------------------------------------------------------
+
+  Verdict : GARDÉ
+  Raison  : gates ET CX ET Rz s'améliorent tous vs full_reduce — bilan positif sur les 3 métriques
+
+  Métrique            full_reduce  teleport_reduce        Delta
+  ------------------------------------------------------------
+  gates_after                1988             1509       -24.1%
+  cx_after                   1044              838       -19.8%
+  rz_after                    371              258       -30.5%
+  compile_time              0.220            0.256       +16.4%
+
+
+====================================================================================================

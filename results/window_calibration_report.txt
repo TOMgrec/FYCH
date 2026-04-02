@@ -1,0 +1,106 @@
+================================================================================
+WINDOW SCORE CALIBRATION REPORT
+================================================================================
+
+Date: 2026-04-01
+Total windows analysed: 1114
+  ML variational circuits: 114
+  Clifford+T circuits:     1000
+
+--------------------------------------------------------------------------------
+GAIN DISTRIBUTION
+--------------------------------------------------------------------------------
+  Windows with gain > 0:      5  (0.4%)
+  Windows with gain = 0:   1109  (99.6%)
+  Windows with gain < 0:      0
+  Mean gain: 0.008  Max gain: 3
+
+  Per circuit type:
+    ML circuits:     114 windows, 0 with gain>0 (0.0%)
+    Clifford+T:     1000 windows, 5 with gain>0 (0.5%)
+
+--------------------------------------------------------------------------------
+R-SQUARED COMPARISON
+--------------------------------------------------------------------------------
+  Legacy _window_score (fixed weights)       R2 = 0.0044
+  Old stats (re-fitted via OLS)              R2 = 0.0102
+  New normalised features (OLS)              R2 = 0.0183
+  Combined old + new (OLS)                   R2 = 0.0251
+
+  ALL R2 values are below 0.03 -- essentially zero predictive power.
+
+--------------------------------------------------------------------------------
+COEFFICIENTS
+--------------------------------------------------------------------------------
+
+  Legacy (hardcoded):
+    5.0*two_q + 4.0*phase + 6.0*cx_phase_cx + 2.0*repeated - 0.5*gates - 1.8*qubits
+    R2 = 0.0044
+
+  New features (OLS-fitted):
+    density_2q                = -0.0364
+    density_nonclifford       = -0.1879
+    gadget_ratio              = +0.0420
+    connectivity_score        = +0.0103
+    extraction_penalty        = +0.0240
+    intercept                 = +0.0644
+    R2 = 0.0183
+
+  Old stats re-fitted (OLS):
+    two_q                     = -0.0157
+    phase_count               = -0.0008
+    cx_phase_cx_patterns      = -0.0070
+    repeated_pairs            = +0.0220
+    gate_count                = -0.0030
+    qubit_count               = +0.0218
+    intercept                 = +0.0208
+    R2 = 0.0102
+
+--------------------------------------------------------------------------------
+FALSE POSITIVE / FALSE NEGATIVE (threshold: predicted gain > 0.5)
+--------------------------------------------------------------------------------
+  legacy       TP=0 FP=0 FN=5 TN=1109  (all predict gain<=0.5)
+  new          TP=0 FP=0 FN=5 TN=1109  (all predict gain<=0.5)
+  combined     TP=0 FP=0 FN=5 TN=1109  (all predict gain<=0.5)
+
+================================================================================
+VERDICT
+================================================================================
+
+  R2 < 0.15 for ALL models (legacy AND proposed).
+  The features -- both old and new -- do NOT predict real ZX gain.
+
+  ROOT CAUSE:
+  Out of 1114 candidate windows, only 5 (0.45%) show ANY gate reduction.
+  The window-level ZX optimization (optimize_local_block_zx_pre) is a
+  near-universal no-op at the current window size (8-14 gates, 3-5 qubits).
+
+  This is NOT a scoring problem -- it is a fundamental limitation:
+  - ML variational circuits: 100% non-Clifford Rz with arbitrary angles.
+    ZX full_reduce cannot simplify anything (confirmed: 0/114 windows gain).
+  - Clifford+T circuits: full_reduce needs GLOBAL structure (long phase
+    gadget chains spanning many gates) to achieve meaningful T-count
+    reduction. Windows of 8-14 gates are too small to capture these
+    patterns (only 5/1000 windows gain, and only 1-3 gates each).
+
+  RECOMMENDATION:
+  Do NOT proceed with Step 2 (replacing _window_score). No scoring
+  function can distinguish useful from useless windows when 99.55%
+  of all windows are useless.
+
+  Alternative directions to investigate:
+  1. LARGER WINDOWS: increase max_block_gates to 30-50 and
+     max_block_qubits to 8-10. This may capture enough structure
+     for ZX to find simplifications, at the cost of slower
+     extract_circuit (exponential in qubit count).
+  2. GLOBAL-FIRST STRATEGY: use full_reduce on the entire circuit
+     (like optimize_global_naive) which already works well on
+     Clifford+T. The windowed approach should be reserved for
+     post-routing refinement only.
+  3. CIRCUIT-TYPE DISPATCH: skip windowed ZX entirely for ML
+     variational circuits (detect via non-Clifford Rz ratio > 50%).
+     Only apply windows on Clifford+T-like subcircuits.
+  4. PHASE-AWARE WINDOWS: instead of fixed-size sliding windows,
+     identify phase gadget chains (connected CX-Rz structures)
+     and extract those as variable-size windows. This would target
+     the exact structures that ZX simplifies.

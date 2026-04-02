@@ -1,0 +1,90 @@
+====================================================================================================
+  EXPLORATION AXE B — strategies ZX pour circuits Clifford+T
+====================================================================================================
+
+  Hypothese : teleport_reduce (qui domine sur ML) pourrait aussi fonctionner
+  sur Clifford+T, ou teleport_reduce+full_reduce combine pourrait etre meilleur
+  que full_reduce seul car less phases non-Clifford restent apres teleportation.
+
+----------------------------------------------------------------------------------------------------
+  1) Resultats PRE-ROUTING — moyennes (circuits <= 700 gates)
+----------------------------------------------------------------------------------------------------
+
+  Strategie                  N_OK   gates      T    CX  jaccard    t(s)
+  ----------------------------------------------------------------------
+  Original                     48     278    131   114    1.000       —
+  C0_full_reduce               48     285     67   163    0.530    0.16
+  C1_teleport_reduce           48     515    131    40    0.730    0.11
+  C2_teleport+spider+id        48     245    111   107    0.988    0.10
+  C3_teleport+full_reduce    0 circuits OK
+
+----------------------------------------------------------------------------------------------------
+  2) Comparaison PRE-ROUTING vs C0 (full_reduce = reference CT)
+----------------------------------------------------------------------------------------------------
+
+  Strategie                     gates      T     CX      Dgates       DT      DCX  jaccard
+  ------------------------------------------------------------------------------------------
+  C0_full_reduce                  285     67    163       +0.0%    +0.0%    +0.0%    0.530
+  C1_teleport_reduce              515    131     40      +80.6%   +96.7%   -75.1%    0.730
+  C2_teleport+spider+id           245    111    107      -14.1%   +65.8%   -34.2%    0.988
+
+----------------------------------------------------------------------------------------------------
+  2.bis) Resultats PRE-ROUTING — par sous-dossier
+----------------------------------------------------------------------------------------------------
+
+  [Fast] (24 circuits)
+    Strategie                  N_OK   gates      T    CX  jaccard
+    ------------------------------------------------------------
+    C0_full_reduce               24     285     67   163    0.530
+    C1_teleport_reduce           24     515    131    40    0.730
+    C2_teleport+spider+id        24     245    111   107    0.988
+
+  [Arithmetic_and_Toffoli] (20 circuits)
+    Strategie                  N_OK   gates      T    CX  jaccard
+    ------------------------------------------------------------
+    C0_full_reduce               20     278     62   161    0.477
+    C1_teleport_reduce           20     438    110    39    0.777
+    C2_teleport+spider+id        20     218     96    94    0.987
+
+  [QFT_and_Adders] (4 circuits)
+    Strategie                  N_OK   gates      T    CX  jaccard
+    ------------------------------------------------------------
+    C0_full_reduce                4     322     88   169    0.795
+    C1_teleport_reduce            4     898    236    49    0.495
+    C2_teleport+spider+id         4     382    184   174    0.994
+
+----------------------------------------------------------------------------------------------------
+  3) Resultats POST-ROUTING — moyennes (circuits <= 10 qubits)
+----------------------------------------------------------------------------------------------------
+
+  Strategie                  N_OK   gates     cx  rz_nc    t(s)
+  ------------------------------------------------------------
+  baseline                     20     241    172     42    0.00
+  C0_fenetre                   20     240    172     42    0.05
+  C0_full_reduce               20     333    252     27    0.03
+  C1_teleport_reduce           20     371    179     59    0.04
+  C2_teleport+spider+id        20     235    171     43    0.03
+  C3_teleport+full_reduce    0 circuits OK
+
+----------------------------------------------------------------------------------------------------
+  4) Comparaison POST-ROUTING vs C0_fenetre (pipeline actuel CT)
+----------------------------------------------------------------------------------------------------
+
+  Strategie                     gates     cx  rz_nc      Dgates      Dcx   Drz_nc     verdict
+  ----------------------------------------------------------------------------------------------------
+  baseline                        241    172     42       +0.3%    +0.5%    +0.0%    BASELINE
+  C0_fenetre                      240    172     42       +0.0%    +0.0%    +0.0%   REFERENCE
+  C0_full_reduce                  333    252     27      +38.6%   +46.6%   -37.1%        PIRE
+  C1_teleport_reduce              371    179     59      +54.7%    +4.2%   +38.8%        PIRE
+  C2_teleport+spider+id           235    171     43       -2.2%    -0.2%    +0.9%       ~EGAL
+
+----------------------------------------------------------------------------------------------------
+  5) VERDICT FINAL
+----------------------------------------------------------------------------------------------------
+
+  CAS 2 : Strategies competitives mais pas dominantes : ['C2_teleport+spider+id']
+  => Le fenetre reste optimal ou equivalent pour les circuits CT.
+
+  => Ne rien modifier. Documenter dans le changelog.
+
+====================================================================================================

@@ -1,0 +1,249 @@
+==============================================================================================================
+  ANALYSE EXTRACT_CIRCUIT — overhead CX étape par étape (24 circuits ML)
+==============================================================================================================
+
+  Objectif : identifier à quelle étape le CX explose dans le pipeline global_naive.
+  Pipeline : original → ZX graph → full_reduce → extract_circuit → basic_opt → transpile IBM
+  Topologie cible : Nighthawk (10 qubits)
+
+--------------------------------------------------------------------------------------------------------------
+  1) Détail par circuit — métriques à chaque étape
+--------------------------------------------------------------------------------------------------------------
+
+  ┌─ data_folder/base_test_mnist_784_f80/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates=  659  CX=  62  Rz= 341  depth= 212  cx_pairs=14  cx_hors_topo=8
+  │  (b) ZX graph            : spiders=  741  edges=  793  hadamard=0
+  │  (c) Après full_reduce   : spiders=  306  edges=  422  hadamard=413  réduction_spiders=58.7%
+  │  (d) Après extract       : gates=  676  CX=   1  Rz= 270  depth= 269  cx_pairs=1  NEW_pairs=0  LOST_pairs=13  cx_hors_topo=1
+  │  (f) Après basic_opt     : gates=  647  CX=  76  Rz= 270  depth= 257  Δcx_vs_extract=+75
+  │  (g) Après retranspile   : gates=  403  CX=  70  Rz= 187  depth= 144  cx_pairs=18  cx_hors_topo=13  Δcx_vs_orig=+8
+  └─
+
+  ┌─ data_folder/base_test_mnist_784_f80/qasm/1000  (n=10 qubits)
+  │  (a) Original IBM       : gates=  749  CX=  70  Rz= 386  depth= 247  cx_pairs=18  cx_hors_topo=13
+  │  (b) ZX graph            : spiders=  839  edges=  899  hadamard=0
+  │  (c) Après full_reduce   : spiders=  329  edges=  458  hadamard=452  réduction_spiders=60.8%
+  │  (d) Après extract       : gates=  751  CX=   0  Rz= 298  depth= 320  cx_pairs=0  NEW_pairs=0  LOST_pairs=18  cx_hors_topo=0
+  │  (f) Après basic_opt     : gates=  745  CX=  94  Rz= 298  depth= 307  Δcx_vs_extract=+94
+  │  (g) Après retranspile   : gates=  464  CX=  82  Rz= 213  depth= 173  cx_pairs=23  cx_hors_topo=18  Δcx_vs_orig=+12
+  └─
+
+  ┌─ data_folder/base_test_Fashion-MNIST_f80/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates=  688  CX=  65  Rz= 354  depth= 198  cx_pairs=21  cx_hors_topo=13
+  │  (b) ZX graph            : spiders=  773  edges=  828  hadamard=0
+  │  (c) Après full_reduce   : spiders=  315  edges=  435  hadamard=429  réduction_spiders=59.2%
+  │  (d) Après extract       : gates=  710  CX=   4  Rz= 281  depth= 290  cx_pairs=3  NEW_pairs=1  LOST_pairs=19  cx_hors_topo=3
+  │  (f) Après basic_opt     : gates=  680  CX=  85  Rz= 281  depth= 267  Δcx_vs_extract=+81
+  │  (g) Après retranspile   : gates=  480  CX=  85  Rz= 223  depth= 171  cx_pairs=20  cx_hors_topo=14  Δcx_vs_orig=+20
+  └─
+
+  ┌─ data_folder/base_test_Kuzushiji-MNIST_f80/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates=  645  CX=  61  Rz= 332  depth= 195  cx_pairs=25  cx_hors_topo=20
+  │  (b) ZX graph            : spiders=  726  edges=  777  hadamard=0
+  │  (c) Après full_reduce   : spiders=  294  edges=  405  hadamard=396  réduction_spiders=59.5%
+  │  (d) Après extract       : gates=  651  CX=   0  Rz= 260  depth= 260  cx_pairs=0  NEW_pairs=0  LOST_pairs=25  cx_hors_topo=0
+  │  (f) Après basic_opt     : gates=  632  CX=  89  Rz= 260  depth= 241  Δcx_vs_extract=+89
+  │  (g) Après retranspile   : gates=  488  CX=  87  Rz= 224  depth= 169  cx_pairs=30  cx_hors_topo=23  Δcx_vs_orig=+26
+  └─
+
+  ┌─ data_folder/base_train_orig_mnist_784_f80/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates=  759  CX=  71  Rz= 393  depth= 215  cx_pairs=23  cx_hors_topo=18
+  │  (b) ZX graph            : spiders=  850  edges=  911  hadamard=0
+  │  (c) Après full_reduce   : spiders=  345  edges=  484  hadamard=477  réduction_spiders=59.4%
+  │  (d) Après extract       : gates=  788  CX=   0  Rz= 310  depth= 283  cx_pairs=0  NEW_pairs=0  LOST_pairs=23  cx_hors_topo=0
+  │  (f) Après basic_opt     : gates=  783  CX=  97  Rz= 310  depth= 282  Δcx_vs_extract=+97
+  │  (g) Après retranspile   : gates=  525  CX=  99  Rz= 233  depth= 189  cx_pairs=26  cx_hors_topo=20  Δcx_vs_orig=+28
+  └─
+
+  ┌─ data_folder/base_train_orig_Fashion-MNIST_f80/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates=  754  CX=  70  Rz= 390  depth= 262  cx_pairs=19  cx_hors_topo=13
+  │  (b) ZX graph            : spiders=  844  edges=  904  hadamard=0
+  │  (c) Après full_reduce   : spiders=  328  edges=  457  hadamard=450  réduction_spiders=61.1%
+  │  (d) Après extract       : gates=  747  CX=   0  Rz= 298  depth= 335  cx_pairs=0  NEW_pairs=0  LOST_pairs=19  cx_hors_topo=0
+  │  (f) Après basic_opt     : gates=  740  CX=  95  Rz= 298  depth= 317  Δcx_vs_extract=+95
+  │  (g) Après retranspile   : gates=  565  CX=  95  Rz= 260  depth= 219  cx_pairs=25  cx_hors_topo=19  Δcx_vs_orig=+25
+  └─
+
+  ┌─ data_folder/base_train_orig_Kuzushiji-MNIST_f80/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates=  748  CX=  71  Rz= 387  depth= 224  cx_pairs=22  cx_hors_topo=17
+  │  (b) ZX graph            : spiders=  839  edges=  900  hadamard=0
+  │  (c) Après full_reduce   : spiders=  311  edges=  433  hadamard=427  réduction_spiders=62.9%
+  │  (d) Après extract       : gates=  717  CX=   0  Rz= 285  depth= 293  cx_pairs=0  NEW_pairs=0  LOST_pairs=22  cx_hors_topo=0
+  │  (f) Après basic_opt     : gates=  703  CX= 102  Rz= 285  depth= 269  Δcx_vs_extract=+102
+  │  (g) Après retranspile   : gates=  500  CX=  88  Rz= 226  depth= 174  cx_pairs=29  cx_hors_topo=22  Δcx_vs_orig=+17
+  └─
+
+  ┌─ data_folder/base_test_Fashion-MNIST_f80/qasm/5000  (n=10 qubits)
+  │  (a) Original IBM       : gates=  701  CX=  67  Rz= 363  depth= 169  cx_pairs=20  cx_hors_topo=15
+  │  (b) ZX graph            : spiders=  788  edges=  845  hadamard=0
+  │  (c) Après full_reduce   : spiders=  296  edges=  408  hadamard=401  réduction_spiders=62.4%
+  │  (d) Après extract       : gates=  676  CX=   0  Rz= 271  depth= 220  cx_pairs=0  NEW_pairs=0  LOST_pairs=20  cx_hors_topo=0
+  │  (f) Après basic_opt     : gates=  669  CX=  91  Rz= 271  depth= 222  Δcx_vs_extract=+91
+  │  (g) Après retranspile   : gates=  488  CX=  89  Rz= 225  depth= 139  cx_pairs=23  cx_hors_topo=17  Δcx_vs_orig=+22
+  └─
+
+  ┌─ data_folder/base_test_mnist_784_f90/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates= 1321  CX= 129  Rz= 682  depth= 505  cx_pairs=32  cx_hors_topo=24
+  │  (b) ZX graph            : spiders= 1470  edges= 1589  hadamard=0
+  │  (c) Après full_reduce   : spiders=  567  edges=  804  hadamard=797  réduction_spiders=61.4%
+  │  (d) Après extract       : gates= 1316  CX=   2  Rz= 524  depth= 650  cx_pairs=2  NEW_pairs=0  LOST_pairs=30  cx_hors_topo=0
+  │  (f) Après basic_opt     : gates= 1289  CX= 156  Rz= 524  depth= 602  Δcx_vs_extract=+154
+  │  (g) Après retranspile   : gates=  915  CX= 154  Rz= 427  depth= 381  cx_pairs=34  cx_hors_topo=27  Δcx_vs_orig=+25
+  └─
+
+  ┌─ data_folder/base_test_mnist_784_f90/qasm/2000  (n=10 qubits)
+  │  (a) Original IBM       : gates= 1438  CX= 138  Rz= 746  depth= 437  cx_pairs=32  cx_hors_topo=25
+  │  (b) ZX graph            : spiders= 1596  edges= 1724  hadamard=0
+  │  (c) Après full_reduce   : spiders=  598  edges=  860  hadamard=852  réduction_spiders=62.5%
+  │  (d) Après extract       : gates= 1401  CX=   2  Rz= 558  depth= 609  cx_pairs=2  NEW_pairs=2  LOST_pairs=32  cx_hors_topo=2
+  │  (f) Après basic_opt     : gates= 1381  CX= 170  Rz= 558  depth= 556  Δcx_vs_extract=+168
+  │  (g) Après retranspile   : gates=  981  CX= 166  Rz= 457  depth= 368  cx_pairs=33  cx_hors_topo=27  Δcx_vs_orig=+28
+  └─
+
+  ┌─ data_folder/base_test_Fashion-MNIST_f90/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates= 1303  CX= 128  Rz= 674  depth= 468  cx_pairs=29  cx_hors_topo=21
+  │  (b) ZX graph            : spiders= 1451  edges= 1569  hadamard=0
+  │  (c) Après full_reduce   : spiders=  552  edges=  785  hadamard=776  réduction_spiders=62.0%
+  │  (d) Après extract       : gates= 1286  CX=   5  Rz= 507  depth= 578  cx_pairs=5  NEW_pairs=0  LOST_pairs=24  cx_hors_topo=4
+  │  (f) Après basic_opt     : gates= 1240  CX= 171  Rz= 507  depth= 523  Δcx_vs_extract=+166
+  │  (g) Après retranspile   : gates=  980  CX= 159  Rz= 459  depth= 366  cx_pairs=29  cx_hors_topo=22  Δcx_vs_orig=+31
+  └─
+
+  ┌─ data_folder/base_test_Kuzushiji-MNIST_f90/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates= 1357  CX= 133  Rz= 703  depth= 411  cx_pairs=32  cx_hors_topo=25
+  │  (b) ZX graph            : spiders= 1510  edges= 1633  hadamard=0
+  │  (c) Après full_reduce   : spiders=  547  edges=  780  hadamard=773  réduction_spiders=63.8%
+  │  (d) Après extract       : gates= 1293  CX=   0  Rz= 517  depth= 542  cx_pairs=0  NEW_pairs=0  LOST_pairs=32  cx_hors_topo=0
+  │  (f) Après basic_opt     : gates= 1280  CX= 176  Rz= 517  depth= 518  Δcx_vs_extract=+176
+  │  (g) Après retranspile   : gates= 1012  CX= 169  Rz= 472  depth= 366  cx_pairs=35  cx_hors_topo=28  Δcx_vs_orig=+36
+  └─
+
+  ┌─ data_folder/base_train_orig_mnist_784_f90/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates= 1338  CX= 130  Rz= 693  depth= 438  cx_pairs=33  cx_hors_topo=25
+  │  (b) ZX graph            : spiders= 1488  edges= 1608  hadamard=0
+  │  (c) Après full_reduce   : spiders=  583  edges=  833  hadamard=828  réduction_spiders=60.8%
+  │  (d) Après extract       : gates= 1352  CX=   1  Rz= 534  depth= 615  cx_pairs=1  NEW_pairs=0  LOST_pairs=32  cx_hors_topo=1
+  │  (f) Après basic_opt     : gates= 1319  CX= 164  Rz= 534  depth= 546  Δcx_vs_extract=+163
+  │  (g) Après retranspile   : gates=  970  CX= 160  Rz= 452  depth= 397  cx_pairs=39  cx_hors_topo=31  Δcx_vs_orig=+30
+  └─
+
+  ┌─ data_folder/base_train_orig_Fashion-MNIST_f90/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates= 1376  CX= 132  Rz= 715  depth= 400  cx_pairs=32  cx_hors_topo=24
+  │  (b) ZX graph            : spiders= 1528  edges= 1650  hadamard=0
+  │  (c) Après full_reduce   : spiders=  590  edges=  842  hadamard=829  réduction_spiders=61.4%
+  │  (d) Après extract       : gates= 1362  CX=   2  Rz= 543  depth= 536  cx_pairs=2  NEW_pairs=0  LOST_pairs=30  cx_hors_topo=2
+  │  (f) Après basic_opt     : gates= 1338  CX= 162  Rz= 543  depth= 506  Δcx_vs_extract=+160
+  │  (g) Après retranspile   : gates=  945  CX= 163  Rz= 440  depth= 339  cx_pairs=37  cx_hors_topo=31  Δcx_vs_orig=+31
+  └─
+
+  ┌─ data_folder/base_train_orig_Kuzushiji-MNIST_f90/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates= 1371  CX= 134  Rz= 710  depth= 458  cx_pairs=32  cx_hors_topo=26
+  │  (b) ZX graph            : spiders= 1525  edges= 1649  hadamard=0
+  │  (c) Après full_reduce   : spiders=  573  edges=  815  hadamard=807  réduction_spiders=62.4%
+  │  (d) Après extract       : gates= 1336  CX=   1  Rz= 533  depth= 586  cx_pairs=1  NEW_pairs=1  LOST_pairs=32  cx_hors_topo=1
+  │  (f) Après basic_opt     : gates= 1318  CX= 180  Rz= 533  depth= 553  Δcx_vs_extract=+179
+  │  (g) Après retranspile   : gates=  959  CX= 162  Rz= 447  depth= 356  cx_pairs=33  cx_hors_topo=25  Δcx_vs_orig=+28
+  └─
+
+  ┌─ data_folder/base_test_Fashion-MNIST_f90/qasm/3000  (n=10 qubits)
+  │  (a) Original IBM       : gates= 1390  CX= 134  Rz= 720  depth= 438  cx_pairs=32  cx_hors_topo=25
+  │  (b) ZX graph            : spiders= 1544  edges= 1668  hadamard=0
+  │  (c) Après full_reduce   : spiders=  596  edges=  860  hadamard=852  réduction_spiders=61.4%
+  │  (d) Après extract       : gates= 1387  CX=   4  Rz= 547  depth= 594  cx_pairs=3  NEW_pairs=0  LOST_pairs=29  cx_hors_topo=3
+  │  (f) Après basic_opt     : gates= 1339  CX= 179  Rz= 547  depth= 553  Δcx_vs_extract=+175
+  │  (g) Après retranspile   : gates=  971  CX= 162  Rz= 454  depth= 385  cx_pairs=39  cx_hors_topo=31  Δcx_vs_orig=+28
+  └─
+
+  ┌─ data_folder/base_test_mnist_784_f95/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates= 2692  CX= 264  Rz=1394  depth= 917  cx_pairs=40  cx_hors_topo=31
+  │  (b) ZX graph            : spiders= 2976  edges= 3230  hadamard=0
+  │  (c) Après full_reduce   : spiders= 1108  edges= 1604  hadamard=1594  réduction_spiders=62.8%
+  │  (d) Après extract       : gates= 2629  CX=   4  Rz=1043  depth=1169  cx_pairs=4  NEW_pairs=1  LOST_pairs=37  cx_hors_topo=3
+  │  (f) Après basic_opt     : gates= 2571  CX= 325  Rz=1043  depth=1068  Δcx_vs_extract=+321
+  │  (g) Après retranspile   : gates= 1796  CX= 302  Rz= 837  depth= 721  cx_pairs=40  cx_hors_topo=32  Δcx_vs_orig=+38
+  └─
+
+  ┌─ data_folder/base_test_mnist_784_f95/qasm/500  (n=10 qubits)
+  │  (a) Original IBM       : gates= 2699  CX= 264  Rz=1400  depth= 957  cx_pairs=41  cx_hors_topo=32
+  │  (b) ZX graph            : spiders= 2983  edges= 3237  hadamard=0
+  │  (c) Après full_reduce   : spiders= 1101  edges= 1609  hadamard=1602  réduction_spiders=63.1%
+  │  (d) Après extract       : gates= 2626  CX=   5  Rz=1037  depth=1216  cx_pairs=4  NEW_pairs=0  LOST_pairs=37  cx_hors_topo=1
+  │  (f) Après basic_opt     : gates= 2567  CX= 327  Rz=1037  depth=1128  Δcx_vs_extract=+322
+  │  (g) Après retranspile   : gates= 1923  CX= 329  Rz= 892  depth= 725  cx_pairs=42  cx_hors_topo=34  Δcx_vs_orig=+65
+  └─
+
+  ┌─ data_folder/base_test_Fashion-MNIST_f95/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates= 2697  CX= 265  Rz=1395  depth= 922  cx_pairs=40  cx_hors_topo=31
+  │  (b) ZX graph            : spiders= 2982  edges= 3237  hadamard=0
+  │  (c) Après full_reduce   : spiders= 1086  edges= 1596  hadamard=1587  réduction_spiders=63.6%
+  │  (d) Après extract       : gates= 2613  CX=   6  Rz=1029  depth=1213  cx_pairs=5  NEW_pairs=0  LOST_pairs=35  cx_hors_topo=5
+  │  (f) Après basic_opt     : gates= 2552  CX= 343  Rz=1029  depth=1097  Δcx_vs_extract=+337
+  │  (g) Après retranspile   : gates= 1894  CX= 308  Rz= 892  depth= 760  cx_pairs=38  cx_hors_topo=32  Δcx_vs_orig=+43
+  └─
+
+  ┌─ data_folder/base_test_Kuzushiji-MNIST_f95/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates= 2667  CX= 263  Rz=1378  depth=1039  cx_pairs=39  cx_hors_topo=31
+  │  (b) ZX graph            : spiders= 2950  edges= 3203  hadamard=0
+  │  (c) Après full_reduce   : spiders= 1059  edges= 1557  hadamard=1554  réduction_spiders=64.1%
+  │  (d) Après extract       : gates= 2528  CX=   9  Rz= 999  depth=1304  cx_pairs=8  NEW_pairs=2  LOST_pairs=33  cx_hors_topo=5
+  │  (f) Après basic_opt     : gates= 2461  CX= 332  Rz= 999  depth=1190  Δcx_vs_extract=+323
+  │  (g) Après retranspile   : gates= 1933  CX= 308  Rz= 915  depth= 810  cx_pairs=42  cx_hors_topo=33  Δcx_vs_orig=+45
+  └─
+
+  ┌─ data_folder/base_train_orig_mnist_784_f95/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates= 2560  CX= 256  Rz=1327  depth= 843  cx_pairs=42  cx_hors_topo=33
+  │  (b) ZX graph            : spiders= 2836  edges= 3082  hadamard=0
+  │  (c) Après full_reduce   : spiders= 1040  edges= 1498  hadamard=1487  réduction_spiders=63.3%
+  │  (d) Après extract       : gates= 2447  CX=   4  Rz= 976  depth=1051  cx_pairs=4  NEW_pairs=0  LOST_pairs=38  cx_hors_topo=2
+  │  (f) Après basic_opt     : gates= 2364  CX= 324  Rz= 976  depth= 966  Δcx_vs_extract=+320
+  │  (g) Après retranspile   : gates= 1865  CX= 305  Rz= 880  depth= 704  cx_pairs=41  cx_hors_topo=32  Δcx_vs_orig=+49
+  └─
+
+  ┌─ data_folder/base_train_orig_Fashion-MNIST_f95/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates= 2681  CX= 264  Rz=1392  depth= 793  cx_pairs=43  cx_hors_topo=34
+  │  (b) ZX graph            : spiders= 2965  edges= 3219  hadamard=0
+  │  (c) Après full_reduce   : spiders= 1073  edges= 1569  hadamard=1559  réduction_spiders=63.8%
+  │  (d) Après extract       : gates= 2543  CX=   8  Rz=1015  depth=1039  cx_pairs=6  NEW_pairs=1  LOST_pairs=38  cx_hors_topo=6
+  │  (f) Après basic_opt     : gates= 2490  CX= 312  Rz=1015  depth= 922  Δcx_vs_extract=+304
+  │  (g) Après retranspile   : gates= 1852  CX= 304  Rz= 874  depth= 606  cx_pairs=41  cx_hors_topo=33  Δcx_vs_orig=+40
+  └─
+
+  ┌─ data_folder/base_train_orig_Kuzushiji-MNIST_f95/qasm/0  (n=10 qubits)
+  │  (a) Original IBM       : gates= 2611  CX= 256  Rz=1355  depth= 966  cx_pairs=40  cx_hors_topo=32
+  │  (b) ZX graph            : spiders= 2887  edges= 3133  hadamard=0
+  │  (c) Après full_reduce   : spiders= 1093  edges= 1583  hadamard=1572  réduction_spiders=62.1%
+  │  (d) Après extract       : gates= 2566  CX=   6  Rz=1016  depth=1205  cx_pairs=6  NEW_pairs=0  LOST_pairs=34  cx_hors_topo=5
+  │  (f) Après basic_opt     : gates= 2485  CX= 310  Rz=1016  depth=1075  Δcx_vs_extract=+304
+  │  (g) Après retranspile   : gates= 1816  CX= 293  Rz= 868  depth= 722  cx_pairs=42  cx_hors_topo=33  Δcx_vs_orig=+37
+  └─
+
+  ┌─ data_folder/base_test_Fashion-MNIST_f95/qasm/2000  (n=10 qubits)
+  │  (a) Original IBM       : gates= 2617  CX= 257  Rz=1361  depth= 935  cx_pairs=42  cx_hors_topo=33
+  │  (b) ZX graph            : spiders= 2894  edges= 3141  hadamard=0
+  │  (c) Après full_reduce   : spiders= 1094  edges= 1589  hadamard=1577  réduction_spiders=62.2%
+  │  (d) Après extract       : gates= 2564  CX=   5  Rz=1019  depth=1180  cx_pairs=5  NEW_pairs=0  LOST_pairs=37  cx_hors_topo=4
+  │  (f) Après basic_opt     : gates= 2470  CX= 318  Rz=1019  depth=1064  Δcx_vs_extract=+313
+  │  (g) Après retranspile   : gates= 1883  CX= 307  Rz= 891  depth= 741  cx_pairs=38  cx_hors_topo=31  Δcx_vs_orig=+50
+  └─
+
+--------------------------------------------------------------------------------------------------------------
+  2) Synthèse — moyennes sur les 24 circuits ML
+--------------------------------------------------------------------------------------------------------------
+
+  CX original (IBM basis)           : 153.5
+  CX après extract_circuit          : 2.9  (×0.02 vs original)
+  CX après basic_optimization       : 194.9  (×1.27 vs original)
+  CX après retranspile IBM (opt=2)  : 185.2  (×1.21 vs original)
+
+  Rz original                       : 816.3
+  Rz après retranspile              : 518.7  (36.5% réduction)
+
+  Nouvelles paires CX (extract)     : 0.3 (moy)
+  Paires CX hors topo — original    : 23.7
+  Paires CX hors topo — extract     : 2.0
+  Paires CX hors topo — retranspile : 26.2
+
+  Conclusion : l'étape qui introduit le surcoût CX est :
+    → basic_optimization ne récupère quasiment rien (3 → 195)
+
+==============================================================================================================
