@@ -163,10 +163,6 @@ def _pipeline_zx_global_naive(circ: Circuit, zx_pass: ZXGlobalPass) -> Circuit:
 def _pipeline_zx_pre_teleport(circ: Circuit, zx_pass: ZXGlobalPass) -> Circuit:
     return Transpiler(circ).transpile_zx_pre(zx_pass, use_teleport=True).get_circuit()
 
-def _pipeline_baseline_teleport(circ: Circuit, zx_pass: ZXGlobalPass) -> Circuit:
-    # A2: teleport as systematic post-routing pass
-    return Transpiler(circ).transpile_baseline_teleport(zx_pass).get_circuit()
-
 def _pipeline_zx_pre_teleport_a2(circ: Circuit, zx_pass: ZXGlobalPass) -> Circuit:
     # A2: always-on teleport pipeline
     return Transpiler(circ).transpile_zx_pre_teleport(zx_pass).get_circuit()
@@ -194,7 +190,6 @@ def _pipeline_zx_pre_pbo(circ: Circuit, zx_pass: ZXGlobalPass) -> Circuit:
 
 PIPELINES: Dict[str, PipelineFunc] = {
     "baseline": _pipeline_baseline,
-    "baseline+teleport": _pipeline_baseline_teleport,
     "zx_pre": _pipeline_zx_pre,
     "zx_pre_adaptive": _pipeline_zx_pre_adaptive,
     "zx_pre+teleport": _pipeline_zx_pre_teleport_a2,

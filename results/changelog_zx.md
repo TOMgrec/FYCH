@@ -2,7 +2,7 @@
 
 ## Résumé exécutif
 
-- **Modifications implémentées :** 5 (calibration window_score → abandon, dispatch nc_ratio, détecteur phases structurées ×2^20, teleport_reduce, fix sémantique R10-A/B, **ajustement seuil Jaccard**)
+- **Modifications implémentées :** 5 + audit post-merge (calibration window_score → abandon, dispatch nc_ratio, détecteur phases structurées ×2^20, teleport_reduce, fix sémantique R10-A/B, ajustement seuil Jaccard, **deprecation zx_pre_post + baseline+teleport**)
 - **Modifications revertées :** 1 — remplacement `basic_optimization` par Qiskit opt=3 (Modification 4) : gain pre-routing non conservé après routing.
 - **Gain net sur circuits ML AVEC routing (état actuel, pipeline sémantiquement correct) :**
   - gates : 2157 → **1509** (**−30.0%** vs baseline)
@@ -921,3 +921,94 @@ Par ordre de priorité décroissante et gain attendu :
 **Gain attendu :** Potentiellement significatif sur CT, mais complexité d'implémentation élevée.
 
 **Effort :** Élevé — nécessite une analyse de graphe du circuit et une refonte de la logique de fenêtrage.
+
+---
+
+### Audit post-merge — Benchmark 5 pipelines + retrait des pipelines défaillants
+
+**Date :** 2026-04-03  
+**Fichiers modifiés :**
+- `src/core/transpiler.py` — deprecation warnings sur `transpile_zx_pre_post()` et `transpile_baseline_teleport()` *(suppression franche effectuée le 2026-04-03, voir entrée suivante)*
+- `scripts/benchmark_post_merge.py` — pipelines zx_pre_post et baseline+teleport commentés (RETIRED)
+- `scripts/benchmark_zx.py` — pipeline baseline+teleport commenté (RETIRED)
+
+**Scripts créés :** `scripts/benchmark_post_merge.py`  
+**Rapport CSV :** `results/benchmark_post_merge_20260403.csv` (370 rows = 74 circuits × 5 pipelines, 100% success)
+
+**Benchmark exécuté :** 74 circuits (24 ML + 50 CT), 5 pipelines, topologie Nighthawk, timeout 60s/tâche.
+
+#### Résultats globaux (zx_pre vs baseline, moyennes)
+
+| Circuits | gates_bl | gates_zx | Δgates | CX_bl | CX_zx | ΔCX | Rz_bl | Rz_zx | ΔRz |
+|----------|----------|----------|--------|-------|-------|-----|-------|-------|-----|
+| ML (24) | 2157 | 1509 | **−30.0%** | 856 | 838 | **−2.2%** | 597 | 258 | **−56.8%** |
+| CT (50) | 1015 | 1013 | **+0.2%** | 844 | 840 | **+0.5%** | 118 | 119 | ≈0% |
+
+> Chiffres identiques (à <0.5 près) aux résultats de référence du changelog Mod 8. **Aucune régression post-merge.**
+
+#### Investigation AXE 2 — Bug `zx_pre_post` (optimize_post_routing)
+
+**Diagnostic :** Bug **ARCHITECTURAL**, pas d'implémentation.
+
+Chaîne causale :
+1. `swap1()` insère des SWAP pour le routing hardware
+2. `circuit_to_qiskit_base()` dans `optimize_post_routing` décompose chaque SWAP en 3 CX → circuit gonflé (+40-60% vs baseline)
+3. Le ZX fenêtré (fenêtres 6-10 gates, ≤4 qubits) ne peut pas recombiner efficacement ces CX décomposés
+4. Le circuit résultat est meilleur que l'entrée gonflée, mais beaucoup plus gros que baseline
+
+**Test CONTROL :** Sans routing, `optimize_post_routing` est neutre (+2.0%) → confirme que le problème vient des SWAPs décomposés.
+
+**Conclusion :** ZX ne peut pas s'appliquer efficacement post-routing. Le fenêtrage est trop petit pour capturer les structures SWAP et les recombiner.
+
+#### Investigation AXE 3 — `baseline+teleport` identique au baseline
+
+**Diagnostic :** `optimize_teleport()` est **correctement protégé** par `accept_gatecount_first` — mais le résultat est toujours rejeté.
+
+Chaîne causale :
+1. `teleport_reduce` sur un circuit post-routing modifie massivement le graphe ZX (edges: 84→3)
+2. `extract_circuit` produit un circuit 2.5× plus gros (-149% delta)
+3. `accept_gatecount_first` rejette systématiquement → retour au circuit original
+4. Résultat : baseline+teleport == baseline, mais avec le coût du round-trip ZX (50× plus lent)
+
+**Explication du 0% historique :** `teleport_reduce` fonctionne bien **avant routing** (dans `optimize_global_naive`), où il est combiné avec `to_graph_like` sur un circuit propre. Après routing, le circuit IBM-basis avec SWAPs décomposés n'est pas un bon candidat pour la téléportation de phases.
+
+#### Pipelines retirés
+
+| Pipeline | Raison | Action |
+|----------|--------|--------|
+| `zx_pre_post` | −46% gates sur 70/74 circuits (bug architectural) | `@deprecated` + RETIRED dans benchmarks |
+| `baseline+teleport` | 0% delta vs baseline, 50× plus lent | `@deprecated` + RETIRED dans benchmarks |
+
+#### Comparaison historique
+
+| Jalon | Date | gates Δ vs bl | CX Δ vs bl | Rz Δ vs bl | Protocole |
+|-------|------|---------------|------------|------------|-----------|
+| Mod 3 — dispatch nc_ratio | 2026-04-01 | −7.8% | +21.9% | −37.8% | ML, avec routing, full_reduce |
+| Mod 6 — teleport_reduce (**BUGGY**) | 2026-04-01 | ~~−32.8%~~ | ~~−19.5%~~ | ~~−57.0%~~ | ML, avec routing, **INVALIDE** |
+| Mod 7/8 — fix sémantique R10 | 2026-04-02 | **−30.0%** | **−2.2%** | **−56.8%** | ML, avec routing, correct |
+| **Post-merge benchmark** | **2026-04-03** | **−30.0%** | **−2.2%** | **−56.8%** | ML, avec routing, correct |
+
+**Verdict : AUCUNE RÉGRESSION.** Les chiffres post-merge reproduisent exactement les résultats de référence Mod 8. Le merge n'a introduit aucune dégradation.
+
+**Tests :** 22/22 test_zx_passes + 34/34 test_semantic_correctness = **56/56 PASSED** (4 exécutions stables durant l'audit).
+
+---
+
+### Nettoyage post-audit — Suppression des méthodes deprecated
+
+**Date :** 2026-04-03  
+**Fichiers modifiés :**
+- `src/core/transpiler.py` :
+  - Suppression de `transpile_zx_pre_post()` (20 lignes)
+  - Suppression de `transpile_baseline_teleport()` (20 lignes)
+  - `transpile_mapped()` : suppression des paramètres `use_zx_post` et `use_teleport` + blocs conditionnels associés
+- `scripts/benchmark_post_merge.py` :
+  - Suppression des fonctions et entrées PIPELINES commentées (`_run_zx_pre_post`, `_run_baseline_teleport`)
+  - Suppression de la section RETIRED dans le docstring
+- `scripts/benchmark_zx.py` :
+  - Suppression de `_pipeline_baseline_teleport()` (fonction live appelant la méthode supprimée)
+  - Suppression du commentaire `# RETIRED:` dans PIPELINES
+
+**Grep post-nettoyage :** aucune occurrence résiduelle de `transpile_zx_pre_post`, `transpile_baseline_teleport`, `use_zx_post` dans le code Python (0 matches). Référence historique conservée dans ce changelog uniquement.
+
+**Tests :** 56/56 PASSED (Vague 1 + Vague 2 + Final).

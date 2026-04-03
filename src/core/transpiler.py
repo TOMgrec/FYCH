@@ -25,6 +25,7 @@ from src.core.parallel_circuit import (
 )
 from src.core.pennylane_one_qubit import synthesize_1q_run_via_pennylane
 from src.core.pennylane_two_qubit import synthesize_2q_run_via_pennylane
+from src.remapping.hail import hail_mapping, HailQMR
 from src.remapping.swap import IterQMR, TimeOrderer
 from src.utils.linked_list import Node
 from src.utils.mapping import Mapping
@@ -457,17 +458,6 @@ class Transpiler:
             pipeline = pipeline.zx_teleport_reduce(zx_pass)
         return pipeline.fusion()
 
-    def transpile_zx_pre_post(self, zx_pass=None):
-        return (
-            self.fusion()
-            .zx_optimize_pre_routing(zx_pass)
-            .decompose()
-            .commute_and_cancel()
-            .swap1()
-            .zx_optimize_post_routing(zx_pass)
-            .fusion()
-        )
-
     def transpile_zx_global_naive(self, zx_pass=None):
         return (
             self.fusion()
@@ -475,17 +465,6 @@ class Transpiler:
             .decompose()
             .commute_and_cancel()
             .swap1()
-            .fusion()
-        )
-
-    def transpile_baseline_teleport(self, zx_pass=None):
-        """Baseline pipeline + teleport_reduce after SWAP routing."""
-        return (
-            self.fusion()
-            .decompose()
-            .commute_and_cancel()
-            .swap1()
-            .zx_teleport_reduce(zx_pass)
             .fusion()
         )
 
@@ -505,9 +484,7 @@ class Transpiler:
         self,
         *,
         use_zx_pre: bool = False,
-        use_zx_post: bool = False,
         use_zx_global_naive: bool = False,
-        use_teleport: bool = False,
         zx_pass=None,
         qubit_mapper: Callable[[Circuit], Mapping] = hail_mapping,
         qubit_router: Type[IterQMR] = HailQMR,
@@ -523,11 +500,6 @@ class Transpiler:
         self.decompose().commute_and_cancel().qubit_mapping_routing(
             qubit_mapper, qubit_router, layer_orderer
         )
-
-        if use_zx_post:
-            self.zx_optimize_post_routing(zx_pass)
-        if use_teleport:
-            self.zx_teleport_reduce(zx_pass)
 
         return self.fusion()
 
