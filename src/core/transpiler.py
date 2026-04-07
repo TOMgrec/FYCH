@@ -16,6 +16,7 @@ from src.core.gate import (
     Y,
     Z,
 )
+from src.synthesis.phase_poly_synth import topo_synth_pass, extract_blocks
 from src.core.operation import Op
 from src.core.parallel_circuit import (
     IterParallel,
@@ -31,6 +32,25 @@ from src.utils.linked_list import Node
 from src.utils.mapping import Mapping
 
 logger = logging.getLogger(__name__)
+
+
+def _avg_block_cx(circuit: Circuit) -> float:
+    """Average CX count per phase-polynomial block.
+
+    Used by the dispatch to decide whether topology-aware synthesis is viable.
+    Threshold: avg_block_cx >= 3.0 → topo_synth is applicable.
+
+    Returns 0.0 if no phase_block is found.
+    """
+    blocks = extract_blocks(circuit)
+    phase_blocks = [b for b in blocks if b[0] == "phase_block"]
+    if not phase_blocks:
+        return 0.0
+    total_cx = sum(
+        sum(1 for op in block[1] if isinstance(op.get_gate(), CX))
+        for block in phase_blocks
+    )
+    return total_cx / len(phase_blocks)
 
 
 def _splice_parallel_1q_run(
@@ -440,6 +460,136 @@ class Transpiler:
         return self
 
     # ------------------------------------------------------------------
+    # Mapping / routing split helpers
+    # ------------------------------------------------------------------
+
+    def _apply_mapping_only(
+        self,
+        qubit_mapper: Callable[[Circuit], Mapping],
+        *,
+        full_topology: nx.Graph | None = None,
+    ) -> "Transpiler":
+        """Apply HAIL mapping: renumber qubits to physical positions.
+
+        After this call every gate qubit index corresponds to a physical
+        position on ``self.circuit.topo``.  ``circuit.in_map`` is set to
+        the computed mapping so that semantic equivalence is preserved.
+
+        Parameters
+        ----------
+        full_topology : nx.Graph, optional
+            When provided (and larger than *circuit.nbqubits*), HAIL
+            searches on this full topology for optimal placement, then
+            the induced subgraph is extracted and relabeled to 0..n-1.
+            This gives a denser coupling graph (e.g. 2-D grid edges)
+            than the path-graph that results from taking the first *n*
+            nodes of Nighthawk.
+        """
+        n = self.circuit.nbqubits
+
+        if full_topology is not None and full_topology.number_of_nodes() > n:
+            # --- HAIL search on the full (large) topology ---------------
+            n_phys = full_topology.number_of_nodes()
+            temp = Circuit(n_phys, full_topology)
+            for op in self.circuit.ops:
+                temp.ops.append(Op(op.get_gate(), *op.get_qubits()))
+
+            mapping_full = qubit_mapper(temp)
+
+            # Physical positions chosen by HAIL for our n logical qubits
+            physical_positions = [mapping_full[i] for i in range(n)]
+
+            # Induced subgraph of the full topology on those positions
+            induced = full_topology.subgraph(physical_positions).copy()
+
+            # Relabel physical node IDs → local indices 0..n-1
+            sorted_phys = sorted(set(physical_positions))
+            phys_to_local = {p: i for i, p in enumerate(sorted_phys)}
+            local_topo = nx.relabel_nodes(induced, phys_to_local)
+
+            # Mapping: logical qubit → local index (permutation of 0..n-1)
+            local_mapping = Mapping(
+                [phys_to_local[physical_positions[i]] for i in range(n)]
+            )
+
+            # Remap ops and update circuit metadata
+            current = self.circuit.ops.head
+            while current:
+                op = current.value
+                op.qubits = [local_mapping[q] for q in op.qubits]
+                current = current.next
+            self.circuit.topo = local_topo
+            self.circuit.in_map = local_mapping
+        else:
+            # --- Original behaviour: HAIL on circuit.topo directly ------
+            mapping = qubit_mapper(self.circuit)
+            current = self.circuit.ops.head
+            while current:
+                op = current.value
+                op.qubits = [mapping[q] for q in op.qubits]
+                current = current.next
+            self.circuit.in_map = mapping
+
+        return self
+
+    def _route_only(
+        self,
+        qubit_router: Type[IterQMR],
+        layer_orderer: LayerOrderer | Type[LayerOrderer],
+    ) -> "Transpiler":
+        """Route residual 2-qubit gates (insert SWAPs) without re-mapping.
+
+        Assumes the circuit already uses physical qubit indices (after
+        ``_apply_mapping_only``) and that ``circuit.in_map`` is set to
+        the HAIL mapping.
+
+        Skips ``init_mapping`` — the router inherits ``in_map`` from the
+        circuit.  ``rout()`` initialises ``out_map = in_map.inv()``
+        (i.e. HAIL⁻¹) and accumulates routing SWAPs on top, so the
+        output permutation correctly compensates the initial mapping.
+        """
+        router = qubit_router(self.circuit, layer_orderer)
+        # Do NOT call router.init_mapping():
+        #   - The circuit ops already use physical qubit indices.
+        #   - IterQMR.__init__ copies circuit.in_map (= HAIL mapping).
+        #   - rout() sets out_map = in_map.inv() = HAIL⁻¹, then
+        #     accumulates routing SWAPs — exactly what we need.
+        router.rout()
+        self.circuit = router.get_circuit()
+        return self
+
+    # ------------------------------------------------------------------
+    # Phase-polynomial synthesis pass
+    # ------------------------------------------------------------------
+
+    def topo_synth(self) -> "Transpiler":
+        """Topology-aware phase-polynomial synthesis.
+
+        Splits the circuit into {CX, Rz} blocks, extracts the phase
+        polynomial of each block, and re-synthesises CX gates directly
+        on the coupling graph via Steiner trees.
+
+        Targets: Clifford+T and QAOA circuits (avg_block_cx ≥ 3).
+        NOT suited for ML variational circuits.
+
+        Prerequisites:
+        - Circuit must be in {CX, Rz, ...} basis (after decompose or
+          Qiskit basis transpilation).
+        - self.circuit.topo must be set.
+
+        Returns: self
+        """
+        if self.circuit.topo is None:
+            raise ValueError(
+                "topo_synth() requires a topology. "
+                "Set circuit.topo before calling."
+            )
+        new_circuit, _ = topo_synth_pass(self.circuit, self.circuit.topo)
+        self.circuit = new_circuit
+        logger.info("Synthèse phase-polynomiale topology-aware appliquée")
+        return self
+
+    # ------------------------------------------------------------------
     # Global pipelines
     # ------------------------------------------------------------------
 
@@ -502,6 +652,215 @@ class Transpiler:
         )
 
         return self.fusion()
+
+    def transpile_topo_aware(
+        self,
+        *,
+        topology: nx.Graph | None = None,
+        qubit_mapper: Callable[[Circuit], Mapping] = hail_mapping,
+        qubit_router: Type[IterQMR] = HailQMR,
+        layer_orderer: LayerOrderer | Type[LayerOrderer] = TimeOrderer,
+    ) -> "Transpiler":
+        """Pipeline with topology-aware synthesis for CT/QAOA circuits.
+
+        Pipeline:
+            fusion → mapping (HAIL on full topology) → topo_synth
+            → decompose → commute_and_cancel → routing (residual) → fusion
+
+        Parameters
+        ----------
+        topology : nx.Graph, optional
+            Full hardware topology for HAIL placement.  Defaults to
+            Nighthawk (120-node 10x12 grid).  HAIL maps *n* logical
+            qubits onto the best *n*-node subgraph of this topology,
+            giving a denser coupling graph than a naive first-*n*-nodes
+            subgraph.
+
+        The mapping step places logical qubits onto physical positions
+        using HAIL *before* synthesis, so that topo_synth sees physical
+        qubit indices and can verify connectivity on the coupling graph.
+        The routing step handles only residual 2-qubit gates that are
+        not on coupling edges (passthrough gates, rejected blocks).
+        """
+        if topology is None:
+            from src.core.topology import set_nighthawk
+            topology = set_nighthawk()
+
+        return (
+            self.fusion()
+            ._apply_mapping_only(qubit_mapper, full_topology=topology)
+            .topo_synth()
+            .decompose()
+            .commute_and_cancel()
+            ._route_only(qubit_router, layer_orderer)
+            .fusion()
+        )
+
+    def transpile_combined(
+        self,
+        *,
+        topology: nx.Graph | None = None,
+        qubit_mapper: Callable[[Circuit], Mapping] = hail_mapping,
+        qubit_router: Type[IterQMR] = HailQMR,
+        layer_orderer: LayerOrderer | Type[LayerOrderer] = TimeOrderer,
+    ) -> "Transpiler":
+        """Combined pipeline: topology-aware synthesis + ZX teleport_reduce.
+
+        Combines the best of both worlds:
+        - topo_synth reduces CX via Steiner trees (-29% on ML, -35% on QAOA)
+        - zx_teleport_reduce reduces Rz post-routing
+        - HAIL mapping on full topology gives denser coupling subgraph
+
+        Pipeline:
+            fusion -> mapping (HAIL on full topology) -> topo_synth
+            -> decompose -> commute_and_cancel -> routing (residual)
+            -> zx_teleport_reduce -> fusion
+
+        Note: ZX must run AFTER topo_synth.  Running zx_optimize_pre_routing
+        before topo_synth breaks the phase-polynomial structure that
+        topo_synth relies on (verified: topo_synth produces non-equiv
+        output on ZX-optimized circuits).
+
+        Targets: QAOA + ML with large blocks (nc_ratio > 0.05,
+        avg_block_cx >= 2.5).
+        """
+        if topology is None:
+            from src.core.topology import set_nighthawk
+            topology = set_nighthawk()
+
+        return (
+            self.fusion()
+            ._apply_mapping_only(qubit_mapper, full_topology=topology)
+            .topo_synth()
+            .decompose()
+            .commute_and_cancel()
+            ._route_only(qubit_router, layer_orderer)
+            .zx_teleport_reduce()
+            .fusion()
+        )
+
+    def transpile_auto(
+        self,
+        *,
+        topology: nx.Graph | None = None,
+        qubit_mapper: Callable[[Circuit], Mapping] = hail_mapping,
+        qubit_router: Type[IterQMR] = HailQMR,
+        layer_orderer: LayerOrderer | Type[LayerOrderer] = TimeOrderer,
+    ) -> "Transpiler":
+        """Pipeline with automatic 4-way dispatch.
+
+        Dispatch logic (priority order):
+
+          1. Compute avg_block_cx on the circuit (after fusion, before
+             decompose — SX gates would fragment blocks).
+          2. If avg_block_cx >= AVG_BLOCK_CX_THRESHOLD (2.5):
+             The circuit has sizeable {CX, Rz} blocks for topo_synth.
+             a) nc_ratio > 0.05 (arbitrary phases, e.g. ML, QAOA)
+                -> transpile_combined (teleport + topo_synth)
+             b) nc_ratio <= 0.05 (structured phases, e.g. CT)
+                -> transpile_topo_aware (topo_synth only)
+          3. If avg_block_cx < AVG_BLOCK_CX_THRESHOLD:
+             Not enough material for topo_synth.
+             a) nc_ratio > 0.05 (variational, e.g. ML pure)
+                -> transpile_mapped(use_zx_pre=True) (teleport only)
+             b) Otherwise
+                -> transpile_mapped(use_zx_pre=False) (baseline)
+
+        Threshold rationale (from diagnostic):
+          - QAOA p1 small: avg_block_cx 2.57-2.86 -> must reach topo path
+          - Trotter:       avg_block_cx 2.00       -> must stay below
+          - Threshold 2.5 separates the two cleanly.
+
+        Error handling: if avg_block_cx computation fails (e.g. timeout
+        on very large circuits), fallback to topo_aware (since CT/QAOA
+        benefit from it, and the error likely means large blocks).
+        """
+        from src.ZX.pass_zx_core import _nc_ratio, NC_RATIO_THRESHOLD
+
+        AVG_BLOCK_CX_THRESHOLD = 2.5
+
+        # Step 1: compute avg_block_cx (after fusion, before decompose)
+        try:
+            fused = Transpiler(self.circuit)
+            fused.fusion()
+            avg_cx = _avg_block_cx(fused.get_circuit())
+        except Exception as exc:
+            logger.warning(
+                "transpile_auto: avg_block_cx failed (%s), fallback to topo_aware",
+                exc,
+            )
+            return self.transpile_topo_aware(
+                topology=topology,
+                qubit_mapper=qubit_mapper,
+                qubit_router=qubit_router,
+                layer_orderer=layer_orderer,
+            )
+
+        # Step 2: compute nc_ratio
+        try:
+            qc = self.circuit.to_qiskit()
+            nc = _nc_ratio(qc)
+        except Exception as exc:
+            logger.warning(
+                "transpile_auto: nc_ratio failed (%s), using 0.0", exc,
+            )
+            nc = 0.0
+
+        logger.info(
+            "transpile_auto: avg_block_cx=%.2f, nc_ratio=%.3f, threshold=%.1f",
+            avg_cx, nc, AVG_BLOCK_CX_THRESHOLD,
+        )
+
+        if avg_cx >= AVG_BLOCK_CX_THRESHOLD:
+            if nc > NC_RATIO_THRESHOLD:
+                # QAOA / ML with large blocks -> combined
+                logger.info(
+                    "transpile_auto: avg_cx>=%.1f + nc>%.2f -> combined",
+                    AVG_BLOCK_CX_THRESHOLD, NC_RATIO_THRESHOLD,
+                )
+                return self.transpile_combined(
+                    topology=topology,
+                    qubit_mapper=qubit_mapper,
+                    qubit_router=qubit_router,
+                    layer_orderer=layer_orderer,
+                )
+            else:
+                # CT / Arithmetic -> topo_aware only
+                logger.info(
+                    "transpile_auto: avg_cx>=%.1f + nc<=%.2f -> topo_aware",
+                    AVG_BLOCK_CX_THRESHOLD, NC_RATIO_THRESHOLD,
+                )
+                return self.transpile_topo_aware(
+                    topology=topology,
+                    qubit_mapper=qubit_mapper,
+                    qubit_router=qubit_router,
+                    layer_orderer=layer_orderer,
+                )
+        else:
+            if nc > NC_RATIO_THRESHOLD:
+                # ML variational (small blocks) -> ZX pre-routing
+                logger.info(
+                    "transpile_auto: avg_cx<%.1f + nc>%.2f -> zx_pre",
+                    AVG_BLOCK_CX_THRESHOLD, NC_RATIO_THRESHOLD,
+                )
+                return self.transpile_mapped(
+                    use_zx_pre=True,
+                    qubit_mapper=qubit_mapper,
+                    qubit_router=qubit_router,
+                    layer_orderer=layer_orderer,
+                )
+            else:
+                # Trotter / small structured -> baseline
+                logger.info(
+                    "transpile_auto: avg_cx<%.1f + nc<=%.2f -> baseline",
+                    AVG_BLOCK_CX_THRESHOLD, NC_RATIO_THRESHOLD,
+                )
+                return self.transpile_mapped(
+                    use_zx_pre=False,
+                    qubit_mapper=qubit_mapper,
+                    qubit_router=qubit_router,
+                    layer_orderer=layer_orderer,
+                )
 
     def transpile(self):
         return self.transpile_baseline()

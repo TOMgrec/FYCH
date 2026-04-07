@@ -17,6 +17,7 @@ log.txt
 /resource/QASMBench/small/
 /stats/results/
 /results/*
+resource/circuits
 
 # Python packaging / build artifacts
 dist/
@@ -53,3 +54,7 @@ base_train_orig_Fashion-MNIST_f95.zip
 small/
 data/
 benchmark_zx_log/
+export_pour_rapport
+figures
+latex_rapport
+benchmarks

@@ -148,10 +148,9 @@ class HailQMR(IterQMR):
             # 1. Calcul du Mapping et de l'Exécutabilité
             permu = Mapping(n=self.nbqubits)
             for g in e:
-                permu.add_swap(g[0], g[1])
-            
-            permu_inv = permu.inv()
-            li_ex = self.get_executable2q(permu_inv)
+                permu.append_swap(g[0], g[1])
+
+            li_ex = self.get_executable2q(permu)
             current_avg = len(li_ex) / nb
 
             # --- LOGIQUE DE SÉLECTION ---
@@ -166,7 +165,7 @@ class HailQMR(IterQMR):
                 for gate in layer:
                     u, v = gate.qubits
                     # Utilisation du pré-calcul des distances
-                    d = self.dist_matrix[permu_inv[u]][permu_inv[v]]
+                    d = self.dist_matrix[permu[u]][permu[v]]
                     current_h += weight * (self.topo_diameter + 1 - d)
 
             # Mise à jour si :
