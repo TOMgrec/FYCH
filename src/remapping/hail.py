@@ -194,21 +194,38 @@ class HailQMR(IterQMR):
         else :
             li_cand, avg = self.get_bests_sw_parallel(n_workers=8)
             if len(li_cand) > 0  and avg > 0:
-                # print("there is candidate swaps, average : ", avg, "list : ", li_cand)
+                print("there is candidate swaps, average : ", avg, "list : ", li_cand)
                 return li_cand
             else :
                 self.counter += 1
-                #print("No candidate swaps found, counter : ", self.counter)
+                print("No candidate swaps found, counter : ", self.counter)
                 layers = iter_parallel.get_all_layers()
-                min = self.topo_diameter + 1
+                min_d = self.topo_diameter + 1
                 prov = []
                 for o in layers[0]:
                     d = self.dist_matrix[o.qubits[0]][o.qubits[1]]
-                    if d < min :
-                        min = d
+                    if d < min_d:
+                        min_d = d
                         prov = [o.qubits[0], o.qubits[1]]
                 path = nx.shortest_path(self.topo, source=prov[0], target=prov[1])
-                return ([(path[0], path[1])], [])
+                best_h = 0
+                k = 0
+                """
+                for i in range(len(path)-1) :
+                    curr_h = 0
+                    permu = Mapping(n=self.nbqubits)
+                    permu.add_swap(path[i], path[i+1])
+                    permu_inv = permu.inv()
+                    for j in range(min(len(layers), 3)):
+                            weight = self.weight_func(j, len(layers))
+                            for gate in layers[j]:
+                                u, v = gate.qubits
+                                d = self.dist_matrix[permu_inv[u]][permu_inv[v]]
+                                curr_h += weight * (self.topo_diameter + 1 - d)
+                    if curr_h > best_h :
+                        best_h = curr_h
+                        k = i"""
+                return ([(path[k], path[k + 1])], [])
             
     
     def pre_calc_edges(self, layers: list[list[Op]])->list[tuple[int, int]]:
@@ -335,7 +352,7 @@ def worker_eval( chunk, nb_q, layers, dist_matrix, topo_diameter, weight_func):
             # Calcul heuristique
             h = 0
             L = len(layers)
-            for i in range(min(L, 3)):
+            for i in range(min(L, 7)):
                 w = weight_func(i, L)
                 for gate in layers[i]:
                     u, v = gate.qubits
