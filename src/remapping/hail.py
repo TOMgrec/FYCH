@@ -339,10 +339,10 @@ def worker_eval( chunk, nb_q, layers, dist_matrix, topo_diameter, weight_func):
             # --- (Le même code de calcul que précédemment) ---
             permu = Mapping(n=nb_q)
             for g in e:
-                permu.add_swap(g[0], g[1])
+                permu.append_swap(g[0], g[1])
             
-            permu_inv = permu.inv()
-            li_ex = get_executable2q_standalone(permu_inv, layers, dist_matrix, nb_q) # Fonction pure/statique
+            
+            li_ex = get_executable2q_standalone(permu, layers, dist_matrix, nb_q) # Fonction pure/statique
             
             avg = len(li_ex) / len(e)
             
@@ -355,7 +355,7 @@ def worker_eval( chunk, nb_q, layers, dist_matrix, topo_diameter, weight_func):
                 w = weight_func(i, L)
                 for gate in layers[i]:
                     u, v = gate.qubits
-                    d = dist_matrix[permu_inv[u]][permu_inv[v]]
+                    d = dist_matrix[permu[u]][permu[v]]
                     h += w * (topo_diameter + 1 - d)
             
             if avg > best_local_avg or (avg == best_local_avg and h > best_local_h):
