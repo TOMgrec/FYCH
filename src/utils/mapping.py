@@ -22,13 +22,50 @@ class Mapping:
         # Au format i->perm(i)
         return "{ " + " | ".join(f"{i}->{self.m_perm[i]}" for i in range(len(self.m_perm))) + " }"
 
-    def add_swap(self, a, b):
+    def append_swap(self, a: int, b: int):
         """
-        Multiplie par la droite la permutation par la transposition (a b).
-        Concrètement, la transpostion (a b) sera exécuté en 1er !!
+        Applies a swap (a, b) AFTER the current mapping.
+        Effectively swaps the positions of 'a' and 'b' in the output.
         """
-        self.m_perm[a], self.m_perm[b] = self.m_perm[b], self.m_perm[a]
-        self.m_inv[self.m_perm[a]], self.m_inv[self.m_perm[b]] = self.m_inv[self.m_perm[b]], self.m_inv[self.m_perm[a]]
+        if a == b:
+            return
+
+        # 1. Find which inputs currently map to outputs 'a' and 'b'
+        # This is exactly what the inverse mapping tells us.
+        idx_a = self.m_inv[a]
+        idx_b = self.m_inv[b]
+
+        # 2. Update the forward permutation
+        # The input that used to give 'a' now gives 'b', and vice versa.
+        self.m_perm[idx_a] = b
+        self.m_perm[idx_b] = a
+
+        # 3. Update the inverse permutation
+        # The output 'a' now comes from what used to produce 'b', and vice versa.
+        self.m_inv[a] = idx_b
+        self.m_inv[b] = idx_a
+
+    def prepend_swap(self, a: int, b: int):
+        """
+        Applies a swap (a, b) BEFORE the current mapping.
+        Effectively swaps the outputs for inputs 'a' and 'b'.
+        """
+        if a == b:
+            return
+
+        # 1. Find the current outputs for inputs 'a' and 'b'
+        val_a = self.m_perm[a]
+        val_b = self.m_perm[b]
+
+        # 2. Update the forward permutation
+        # Input 'a' now produces what input 'b' used to produce, and vice versa.
+        self.m_perm[a] = val_b
+        self.m_perm[b] = val_a
+
+        # 3. Update the inverse permutation
+        # The output 'val_a' is now produced by input 'b', and vice versa.
+        self.m_inv[val_a] = b
+        self.m_inv[val_b] = a
 
     def transform(self, a, direct=True):
         return self.m_perm[a] if direct else self.m_inv[a]

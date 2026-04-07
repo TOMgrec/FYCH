@@ -145,7 +145,7 @@ class HailQMR(IterQMR):
             # 1. Calcul du Mapping et de l'Exécutabilité
             permu = Mapping(n=self.nbqubits)
             for g in e:
-                permu.add_swap(g[0], g[1])
+                permu.prepend_swap(g[0], g[1])
             
             permu_inv = permu.inv()
             li_ex = self.get_executable2q(permu_inv)

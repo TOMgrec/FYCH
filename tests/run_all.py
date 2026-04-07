@@ -39,7 +39,6 @@ TESTS = [
     {"name": "Réordonnancement Naïf 1", "func": reordonnancement_naif1_test, "code": "r1"},
     {"name": "HailQMR", "func": test_hail_remap, "code":"hr"},
     {"name": "KQMR", "func": test_kqmr, "code":"kqmr"},
-    # {"name": "RDQMR", "func": test_rdqmr, "code":"rq"},
     {"name": "Gate.unitary vs Qiskit", "func": unitary_matrix_matches_qiskit_test, "code": "um"},
     {"name": "Pennylane roundtrip 1q (interne)", "func": pennylane_run_roundtrip_unitary_test, "code": "plrt"},
     {"name": "Pennylane roundtrip 2q (interne)", "func": pennylane_2q_run_roundtrip_unitary_test, "code": "plrt2"},
@@ -48,12 +47,6 @@ TESTS = [
     {"name": "ParallelCircuit après synth 1q", "func": parallel_conv_after_synth_test, "code": "pcs1q"},
     {"name": "transpile() après synth 1q", "func": transpile_chain_after_synth_test, "code": "ts1q"},
     {"name": "PathSwapRemap", "func": path_swap_save_test, "code": "pss"}
-    # R2: removed RDQMR entry (test_rdqmr does not exist)
-    {"name": "Gate.unitary vs Qiskit", "func": unitary_matrix_matches_qiskit_test, "code": "um"},
-    {"name": "Pennylane roundtrip 1q (interne)", "func": pennylane_run_roundtrip_unitary_test, "code": "plrt"},
-    {"name": "Synthèse 1q Pennylane (équiv. circuit)", "func": synth_1q_runs_pennylane_equiv_test, "code": "s1q"},
-    {"name": "ParallelCircuit après synth 1q", "func": parallel_conv_after_synth_test, "code": "pcs1q"},
-    {"name": "transpile() après synth 1q", "func": transpile_chain_after_synth_test, "code": "ts1q"},
 ]
 
 

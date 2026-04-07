@@ -57,7 +57,7 @@ class IterQMR(ABC):
 
     def insert_swap(self, qubit1:int, qubit2:int):
         self.iter_parallel.head_iter[qubit1], self.iter_parallel.head_iter[qubit2] = self.pcirc.true_swap(self.iter_parallel.head_iter[qubit1], self.iter_parallel.head_iter[qubit2])
-        self.out_map.add_swap(qubit1, qubit2)
+        self.out_map.prepend_swap(qubit1, qubit2)
     
     def init_mapping(self, qubit_mapper: Callable[[Circuit], Mapping]):
         self.in_map = qubit_mapper(self.ref_circuit)
@@ -134,8 +134,8 @@ class PathSwapSave:
                 self.swaps.append((path[i], path[i+1]))
 
     def apply_swaps(self, perm: Mapping) -> None:
-        for a,b in self.swaps[::-1]:
-            perm.add_swap(a,b)
+        for a,b in self.swaps:
+            perm.append_swap(a, b)
 
     def reverse(self) -> 'PathSwapSave':
         rev = object.__new__(PathSwapSave)
