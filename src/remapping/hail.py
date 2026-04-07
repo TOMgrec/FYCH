@@ -24,19 +24,22 @@ Les mappings sont des listes de taille n qui donnent la transformation : [qubits
 
 from typing import Callable
 
-from src.core.parallel_circuit import IterParallel, NaifLayerOrderer, ParallelCircuit
-from src.core.circuit import Circuit, Op
 import networkx as nx
 from networkx.algorithms.isomorphism import GraphMatcher
+from src.core.parallel_circuit import IterParallel, NaifLayerOrderer, ParallelCircuit
+from src.core.circuit import Circuit, Op
 from src.utils.mapping import Mapping
 from src.remapping.swap import IterQMR, TimeOrderer
 
 from itertools import permutations
 import itertools
 from src.utils.error import GateError
+from concurrent.futures import ProcessPoolExecutor
 
 
-
+def default_weight_func(i, L, pw=1):
+    """Fonction de poids par défaut : décroissante quadratique"""
+    return (L - i) ** pw
 
 
 def hail_mapping(circuit: Circuit):
@@ -98,7 +101,7 @@ def swaps_to_perm(circuit: Circuit, li: list[tuple[int, int]]):
 
 
 class HailQMR(IterQMR):
-    def __init__(self, circuit, layer_orderer, depth=3, long=3, weight_func: Callable[[int], float] = None, pw=0.45):
+    def __init__(self, circuit, layer_orderer, depth=3, long=3, weight_func: Callable[[int], float] = None, pw=1):
         super().__init__(circuit, layer_orderer)
         self.counter = 0
         self.depth = depth
@@ -106,7 +109,7 @@ class HailQMR(IterQMR):
         self.dist_matrix = dict(nx.all_pairs_shortest_path_length(self.topo))
         self.topo_diameter = nx.diameter(self.topo)
         if weight_func is None:
-            self.weight_func = lambda i:  i**pw
+            self.weight_func = default_weight_func
         else:
             self.weight_func = weight_func
 
@@ -189,12 +192,13 @@ class HailQMR(IterQMR):
             #print("executable 2q gates : ", li_gatex)
             return ([], li_gatex)
         else :
-            li_cand, avg = self.get_bests_sw()
+            li_cand, avg = self.get_bests_sw_parallel(n_workers=8)
             if len(li_cand) > 0  and avg > 0:
                 # print("there is candidate swaps, average : ", avg, "list : ", li_cand)
                 return li_cand
             else :
                 self.counter += 1
+                #print("No candidate swaps found, counter : ", self.counter)
                 layers = iter_parallel.get_all_layers()
                 min = self.topo_diameter + 1
                 prov = []
@@ -240,5 +244,124 @@ class HailQMR(IterQMR):
                     continue
                 
                 yield list(seq)
+
+
+    def get_bests_sw_parallel(self, max_long: int = 5, n_workers: int = None):
+        """
+        Version parallélisée avec factorisation préalable des données lourdes.
+        """
+        # 1. FACTORISATION PRÉALABLE (Effectuée 1 seule fois dans le main process)
+        # On récupère toutes les couches et on peut même limiter à la profondeur 'depth'
+        all_layers = self.iter_parallel.get_all_layers()
+        target_layers = all_layers[:self.depth] # On ne traite que ce qui est utile
+        
+        # Pré-calcul des constantes pour éviter les accès aux attributs 'self' dans les workers
+        raw_edges = self.pre_calc_edges(target_layers)
+        dist_mat = self.dist_matrix
+        diameter = self.topo_diameter
+        nb_q = self.nbqubits
+        w_func = self.weight_func # La fonction de poids (ex: lambda i, L: (L-i)**1.7)
+
+        # 2. GÉNÉRATEUR ET CHUNKING
+        # On génère les séquences à tester
+        sequence_gen = self.swaps_li_gen(raw_edges)
+
+        def chunk_generator(iterable, size):
+            it = iter(iterable)
+            while True:
+                chunk = list(itertools.islice(it, size))
+                if not chunk:
+                    break
+                yield chunk
+
+        # 3. EXÉCUTION PARALLÈLE
+        best_overall_avg = 0.0
+        best_overall_h = 0.0
+        final_res = ([], [])
+
+        with ProcessPoolExecutor(max_workers=n_workers) as executor:
+            # On envoie 'target_layers' et les autres constantes une fois par chunk
+            # Note : Python va 'pickler' target_layers pour l'envoyer aux workers
+            futures = [
+                executor.submit(
+                    worker_eval, 
+                    chunk, 
+                    nb_q, 
+                    target_layers, 
+                    dist_mat, 
+                    diameter, 
+                    w_func
+                )
+                for chunk in chunk_generator(sequence_gen, 2000)
+            ]
+
+            # 4. RÉCOLTE ET COMPARAISON (Online)
+            for future in futures:
+                res, avg, h = future.result()
+                if res is None: continue
+
+                # Comparaison à deux niveaux (Average puis Heuristique)
+                if avg > best_overall_avg:
+                    best_overall_avg = avg
+                    best_overall_h = h
+                    final_res = res
+                elif avg == best_overall_avg and h > best_overall_h:
+                    best_overall_h = h
+                    final_res = res
+
+        return final_res, best_overall_avg
+
+def worker_eval( chunk, nb_q, layers, dist_matrix, topo_diameter, weight_func):
+        """
+        Fonction exécutée par chaque cœur CPU sur un bloc de séquences.
+        """
+        best_local_avg = 0.0
+        best_local_h = 0.0
+        best_local_res = None
+
+        for e in chunk:
+            # --- (Le même code de calcul que précédemment) ---
+            permu = Mapping(n=nb_q)
+            for g in e:
+                permu.add_swap(g[0], g[1])
+            
+            permu_inv = permu.inv()
+            li_ex = get_executable2q_standalone(permu_inv, layers, dist_matrix, nb_q) # Fonction pure/statique
+            
+            avg = len(li_ex) / len(e)
+            
+            if avg < best_local_avg: continue
+            
+            # Calcul heuristique
+            h = 0
+            L = len(layers)
+            for i in range(min(L, 3)):
+                w = weight_func(i, L)
+                for gate in layers[i]:
+                    u, v = gate.qubits
+                    d = dist_matrix[permu_inv[u]][permu_inv[v]]
+                    h += w * (topo_diameter + 1 - d)
+            
+            if avg > best_local_avg or (avg == best_local_avg and h > best_local_h):
+                best_local_avg = avg
+                best_local_h = h
+                best_local_res = (e, li_ex)
+                
+        return best_local_res, best_local_avg, best_local_h
+
+
+def get_executable2q_standalone(permu: Mapping, layers: list, dist_matrix, nb_q) -> list[tuple[int, int]]:
+            realisables = [True for i in range(nb_q)]
+            li_exe2q = []
+            for e in layers :
+                for g in e :
+                    if (dist_matrix[permu[g.qubits[0]]][permu[g.qubits[1]]] <= 1) and (realisables[permu[g.qubits[0]]]) and (realisables[permu[g.qubits[1]]]) :
+                        li_exe2q.append((permu[g.qubits[0]], permu[g.qubits[1]]))
+                        #print("gate executable : ", g.qubits[0], g.qubits[1], "permute : ", permu[g.qubits[0]], permu[g.qubits[1]])
+                    else :
+                        realisables[permu[g.qubits[0]]] = False
+                        realisables[permu[g.qubits[1]]] = False
+            #print("executable 2q gates : ", li_exe2q)
+            return li_exe2q
 
 
