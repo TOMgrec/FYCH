@@ -20,6 +20,9 @@
     ],
 
     "conversion": {
+        "ID": {
+            "decomposition": []
+        },
         "X": {
             "decomposition": [
                 {
@@ -188,6 +191,45 @@
                     "gate": "CX",
                     "qubits": [0, 1],
                     "params": []
+                }
+            ]
+        },
+        "CZ": {
+            "decomposition": [
+                {
+                    "gate": "RZ",
+                    "qubits": [1],
+                    "params": ["pi/2"]
+                },
+                {
+                    "gate": "SX",
+                    "qubits": [1],
+                    "params": []
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [1],
+                    "params": ["pi/2"]
+                },
+                {
+                    "gate": "CX",
+                    "qubits": [0, 1],
+                    "params": []
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [1],
+                    "params": ["pi/2"]
+                },
+                {
+                    "gate": "SX",
+                    "qubits": [1],
+                    "params": []
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [1],
+                    "params": ["pi/2"]
                 }
             ]
         },

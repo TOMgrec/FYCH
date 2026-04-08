@@ -156,6 +156,32 @@ class Gate(ABC):
 
 # Portes à 1 qubit
 
+class ID(Gate):
+    NQUBITS = 1
+    NAME = GEN_NAME = "ID"
+
+    def __init__(self):
+        pass
+
+    def __str__(self):
+        return(self.NAME)
+
+    def is_pauli(self):
+        return False
+
+    def is_clifford(self):
+        return True
+
+    def nbqubits(self):
+        return self.NQUBITS
+    
+    def to_qiskit(self, qubits, circuit):
+        circuit.id(qubits[0])
+
+    def unitary_matrix(self) -> np.ndarray:
+        return np.array([[1, 0], [0, 1]], dtype=complex)
+
+
 class H(Gate):
 
     NQUBITS = 1
@@ -735,6 +761,7 @@ class CCX(Gate):
 
 
 GATE_LOOKUP = {
+    "ID": ID,
     "H": H,
     "X" : X,
     "SX" : SX,

@@ -7,7 +7,6 @@ from src.utils.mapping import Mapping
 import logging
 import networkx as nx
 import qiskit as qk
-import sys
 
 logger = logging.getLogger(__name__)
 
@@ -50,35 +49,34 @@ class Circuit:
     def from_qiskit(circuit: qk.QuantumCircuit, topo: nx.Graph) -> 'Circuit':
         data = circuit.data
         res = Circuit(circuit.num_qubits, topo)
+        gate_lookup_lower = {k.lower(): v for k, v in GATE_LOOKUP.items()}
         measured_qubits: set[int] = set()
 
-        for instruction in data:
-            ngate = instruction.name
-            qubits = [qubit._index for qubit in instruction.qubits]
+        for inst in data:
+            op = getattr(inst, "operation", inst[0])
+            ngate = str(getattr(op, "name", "")).lower()
+            qargs = list(getattr(inst, "qubits", inst[1]))
+            qubits = [int(circuit.find_bit(q).index) for q in qargs]
             
             if ngate == "measure":
                 measured_qubits.update(qubits)
                 continue
             if ngate == "barrier":
                 continue
-                # Politique choisie: on refuse les circuits avec mesure au milieu.
+
+            # Politique choisie: on refuse les circuits avec mesure au milieu.
             if any(q in measured_qubits for q in qubits):
                 raise ValueError(
                     "Mid-circuit measure detected: une porte quantique apparaît "
                     "après une mesure sur un qubit déjà mesuré."
                 )
-            try:
-                cls = getattr(sys.modules[__name__], ngate.upper())
-                gate = cls(*instruction.params)
-            except AttributeError as e:
-                if ngate.lower().startswith('c'):
-                    try:
-                        cls = getattr(sys.modules[__name__], ngate.upper())
-                        gate = Conditional(cls(*instruction.params))
-                    except AttributeError as e:
-                        raise NotImplementedError(f"Gate {ngate} not implemented")
-                else:
-                    raise NotImplementedError(f"Gate {ngate} not implemented")
+
+            cls = gate_lookup_lower.get(ngate)
+            if cls is None:
+                raise NotImplementedError(f"Gate {ngate} not implemented")
+
+            params = list(getattr(op, "params", ()))
+            gate = cls(*params)
             
             res.add_op(gate, *qubits)
         return res
