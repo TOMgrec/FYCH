@@ -101,7 +101,12 @@ def _splice_parallel_1q_run(
 
 class Transpiler:
     def __init__(self, circuit: Circuit):
-        self.circuit = copy.deepcopy(circuit)
+        # Copie itérative du circuit pour éviter les dépassements de récursion
+        # sur de très longues OpList (QASMBench, etc.).
+        self.circuit = Circuit(circuit.nbqubits, circuit.topo.copy())
+        self.circuit.ops = circuit.ops.copy()
+        self.circuit.in_map = circuit.in_map.copy()
+        self.circuit.out_map = circuit.out_map.copy()
         self.base = IBM_GATESET
 
     # ------------------------------------------------------------------
@@ -129,7 +134,6 @@ class Transpiler:
     def decompose(self):
         prev = None
         current = self.circuit.ops.head
-
         while current:
             prev = self.circuit.ops.insert_sublist(
                 prev, current.value.decompose(self.base)

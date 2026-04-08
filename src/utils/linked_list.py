@@ -124,7 +124,7 @@ class LinkedList(Generic[T]):
 
     def copy(self) -> Self:
         import copy
-        new_list = LinkedList()
+        new_list = type(self)()
         for elem in self:
             new_list.append(copy.deepcopy(elem))
         return new_list

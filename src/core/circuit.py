@@ -50,8 +50,23 @@ class Circuit:
     def from_qiskit(circuit: qk.QuantumCircuit, topo: nx.Graph) -> 'Circuit':
         data = circuit.data
         res = Circuit(circuit.num_qubits, topo)
+        measured_qubits: set[int] = set()
+
         for instruction in data:
             ngate = instruction.name
+            qubits = [qubit._index for qubit in instruction.qubits]
+            
+            if ngate == "measure":
+                measured_qubits.update(qubits)
+                continue
+            if ngate == "barrier":
+                continue
+                # Politique choisie: on refuse les circuits avec mesure au milieu.
+            if any(q in measured_qubits for q in qubits):
+                raise ValueError(
+                    "Mid-circuit measure detected: une porte quantique apparaît "
+                    "après une mesure sur un qubit déjà mesuré."
+                )
             try:
                 cls = getattr(sys.modules[__name__], ngate.upper())
                 gate = cls(*instruction.params)
@@ -64,7 +79,7 @@ class Circuit:
                         raise NotImplementedError(f"Gate {ngate} not implemented")
                 else:
                     raise NotImplementedError(f"Gate {ngate} not implemented")
-            qubits = [qubit._index for qubit in instruction.qubits]
+            
             res.add_op(gate, *qubits)
         return res
 

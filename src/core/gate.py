@@ -323,9 +323,9 @@ class T(Gate):
         return np.array([[1, 0], [0, np.exp(1j * np.pi / 4)]], dtype=complex)
 
 
-class Tdg(Gate):
+class TDG(Gate):
     NQUBITS = 1
-    NAME = GEN_NAME = "Tdg"
+    NAME = GEN_NAME = "TDG"
 
     def __init__(self):
         pass
@@ -376,9 +376,9 @@ class S(Gate):
         return np.array([[1, 0], [0, 1j]], dtype=complex)
 
 
-class Sdg(Gate):
+class SDG(Gate):
     NQUBITS = 1
-    NAME = GEN_NAME = "Sdg"
+    NAME = GEN_NAME = "SDG"
 
     def __init__(self):
         pass
@@ -576,6 +576,38 @@ class CX(Gate):
         ], dtype=complex)
 
 
+class CZ(Gate):
+    NQUBITS = 2
+    NAME = GEN_NAME = "CZ"
+
+    def __init__(self):
+        pass
+    
+    def __str__(self):
+        return(self.NAME)
+
+    def is_clifford(self):
+        return True
+
+    def is_pauli(self):
+        return False
+
+    def nbqubits(self):
+        return self.NQUBITS
+
+    def to_qiskit(self, qubits, circuit):
+        circuit.cz(qubits[0], qubits[1])
+
+    def unitary_matrix(self) -> np.ndarray:
+        # Matrice CZ(control=0, target=1) en convention Little-Endian (Qiskit) !!!
+        return np.array([
+            [1, 0, 0, 0],
+            [0, 1, 0, 0],
+            [0, 0, 1, 0],
+            [0, 0, 0, -1]
+        ], dtype=complex)
+
+
 class SWAP(Gate):
     NQUBITS = 2
     NAME = GEN_NAME = "SWAP"
@@ -708,14 +740,18 @@ GATE_LOOKUP = {
     "SX" : SX,
     "Y": Y,
     "Z": Z,
+    "S": S,
     "T": T,
-    "Tdg": Tdg,
+    "TDG": TDG,
     "RZ": RZ,
     "RX": RX,
     "RY": RY,
     "U" : U,
+    # QASM OpenQASM 2 / Qiskit : u3(theta, phi, lambda) ≡ U (même convention que circuit.u)
+    "U3": U,
     "CX": CX,
     "SWAP": SWAP,
     "CCX" : CCX,
-    "Sdg": Sdg,
+    "SDG": SDG,
+    "CZ": CZ,
 }
