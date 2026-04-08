@@ -18,14 +18,43 @@ The public API mirrors PyZX's simplify module.
 
 from __future__ import annotations
 
+import logging
 import itertools
+
+# R4: structured logging replaces print()
+logger = logging.getLogger(__name__)
+from dataclasses import dataclass
 from functools import reduce
-from typing import Any, Callable, Dict, Generic, Iterator, List, Optional, Set, Tuple, Union, cast
+from typing import Any, Callable, Dict, Generic, List, Optional, Set, Tuple, Union, cast
 
 import pyzx as zx
 from pyzx.circuit import Circuit
 from pyzx.graph.base import BaseGraph, ET, VT
-from pyzx.rules import *  # noqa: F403 (PyZX exposes rules as free functions)
+# fix P2: explicit imports instead of wildcard from pyzx.rules
+from pyzx.rules import (
+    MatchObject,
+    RewriteOutputType,
+    # rewrite functions
+    spider,
+    remove_ids,
+    pivot,
+    lcomp,
+    bialg,
+    merge_phase_gadgets,
+    apply_supplementarity,
+    apply_copy,
+    # match functions
+    match_spider_parallel,
+    match_ids_parallel,
+    match_pivot_parallel,
+    match_pivot_gadget,
+    match_pivot_boundary,
+    match_lcomp_parallel,
+    match_bialg_parallel,
+    match_phase_gadgets,
+    match_supplementarity,
+    match_copy,
+)
 from pyzx.utils import EdgeType, VertexType, phase_is_clifford, toggle_edge, vertex_is_zx
 
 
@@ -33,7 +62,35 @@ __all__ = ['bialg_simp','spider_simp', 'id_simp', 'phase_free_simp', 'pivot_simp
         'pivot_gadget_simp', 'pivot_boundary_simp', 'gadget_simp',
         'lcomp_simp', 'clifford_simp', 'tcount', 'to_gh', 'to_rg',
         'full_reduce', 'teleport_reduce', 'reduce_scalar', 'supplementarity_simp',
-        'to_clifford_normal_form_graph', 'to_graph_like', 'is_graph_like']
+        'to_clifford_normal_form_graph', 'to_graph_like', 'is_graph_like',
+        'ZXSimplifyConfig', 'adaptive_reduce', 'iterative_full_reduce']
+
+
+# ---------------------------------------------------------------------------
+# A1: Adaptive simplification configuration
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class ZXSimplifyConfig:
+    """Tunable thresholds for :func:`adaptive_reduce`.
+
+    The adaptive strategy inspects the graph profile (T-gate ratio,
+    Clifford ratio, edge density) and chooses the simplification order
+    that is expected to yield the best reduction for that profile.
+    """
+    # T-gate ratio threshold: if #non-Clifford / #vertices > this, prioritize gadgets
+    t_ratio_high: float = 0.25
+    # Clifford ratio threshold: if #Clifford / #vertices > this, prioritize clifford_simp
+    clifford_ratio_high: float = 0.60
+    # Edge density threshold: if #edges / #vertices > this, prioritize pivot before lcomp
+    density_threshold: float = 2.5
+    # Maximum iterations for the outer adaptive loop
+    max_iterations: int = 10
+    # Enable supplementarity pass for high-T circuits
+    enable_supplementarity: bool = True
+
+
+DEFAULT_SIMPLIFY_CONFIG = ZXSimplifyConfig()
 
 # ---- detection AnnotatedZX sans import cyclique
 def _is_annotatedzx(obj: Any) -> bool:
@@ -121,8 +178,8 @@ def simp(
 
         if len(m) > 0:
             i += 1
-            if i == 1 and not quiet: print("{}: ".format(name),end='')
-            if not quiet: print(len(m), end='')
+            if i == 1 and not quiet: logger.debug("%s: %d", name, len(m))
+            elif not quiet: logger.debug("%s: %d", name, len(m))
 
             # ---- rewrite plan
             etab, rem_verts, rem_edges, check_isolated_vertices = rewrite(gx, m)
@@ -166,11 +223,11 @@ def simp(
             if check_isolated_vertices:
                 gx.remove_isolated_vertices()
 
-            if not quiet: print('. ', end='')
+            pass  # R4: progress dot removed (was print('. '))
             new_matches = True
             if stats is not None: stats.count_rewrites(name, len(m))
 
-    if not quiet and i>0: print(' {!s} iterations'.format(i))
+    if not quiet and i > 0: logger.debug("%s completed: %d iterations", name, i)
 
     if auto_simplify_parallel_edges:
         gx.set_auto_simplify(auto_simp_value)
@@ -297,10 +354,25 @@ def reduce_scalar(g: BaseGraph[VT,ET], quiet:bool=True, stats:Optional[Stats]=No
 
 def full_reduce(g: BaseGraph[VT,ET], matchf: Optional[Callable[[Union[VT, ET]],bool]]=None, quiet:bool=True, stats:Optional[Stats]=None) -> None:
     """The main simplification routine of PyZX. It uses a combination of :func:`clifford_simp` and
-    the gadgetization strategies :func:`pivot_gadget_simp` and :func:`gadget_simp`."""
+    the gadgetization strategies :func:`pivot_gadget_simp` and :func:`gadget_simp`.
+
+    Precondition: the input graph must be a ZX-diagram (no H-boxes).
+    If it is not already in graph-like form, it will be converted automatically
+    (pivot/lcomp rules assume graph-like form).
+
+    Note on scalars (P5): PyZX's rewrite rules update ``g.scalar`` internally,
+    so the global scalar is tracked by the graph object itself.  However,
+    circuit extraction (``extract_circuit``) may not preserve the scalar
+    exactly.  Current callers use ``compare_tensors(..., preserve_scalar=False)``
+    which compares up to global phase — this is correct for circuit equivalence.
+    If you need exact scalar tracking, verify ``g.scalar`` after reduction.
+    """
     if any(g.types()[h] == VertexType.H_BOX for h in g.vertices()):
         raise ValueError("Input graph is not a ZX-diagram as it contains an H-box. "
                          "Maybe call pyzx.hsimplify.from_hypergraph_form(g) first?")
+    # fix P3: ensure graph-like form before applying rules that require it
+    if not is_graph_like(g):
+        to_graph_like(g)
     interior_clifford_simp(g, matchf=matchf, quiet=quiet, stats=stats)
     pivot_gadget_simp(g, matchf=matchf, quiet=quiet, stats=stats)
     while True:
@@ -310,6 +382,225 @@ def full_reduce(g: BaseGraph[VT,ET], matchf: Optional[Callable[[Union[VT, ET]],b
         j = pivot_gadget_simp(g, matchf=matchf, quiet=quiet, stats=stats)
         if i+j == 0:
             break
+
+# A1: adaptive simplification strategy
+
+def _graph_profile(g: BaseGraph[VT, ET]) -> dict:
+    """Compute a lightweight profile of a ZX graph for adaptive strategy selection.
+
+    Returns a dict with keys: n_vertices, n_edges, t_ratio, clifford_ratio, density.
+    """
+    verts = list(g.vertices())
+    n = len(verts)
+    if n == 0:
+        return {"n_vertices": 0, "n_edges": 0, "t_ratio": 0.0, "clifford_ratio": 0.0, "density": 0.0}
+
+    phases = g.phases()
+    n_t = sum(1 for v in verts if not phase_is_clifford(phases[v]))
+    n_clifford = n - n_t
+    m = sum(1 for _ in g.edges())
+    return {
+        "n_vertices": n,
+        "n_edges": m,
+        "t_ratio": n_t / n,
+        "clifford_ratio": n_clifford / n,
+        "density": m / n,
+    }
+
+
+def adaptive_reduce(
+    g: BaseGraph[VT, ET],
+    config: "ZXSimplifyConfig | None" = None,
+    quiet: bool = True,
+    stats: Optional[Stats] = None,
+) -> None:
+    """A1: Adaptive simplification that selects the pass order based on the graph profile.
+
+    Strategy selection rules (evaluated on the initial graph profile):
+    - High T-gate ratio (t_ratio > config.t_ratio_high):
+        prioritize gadget_simp + supplementarity to reduce T-count first,
+        then fall back to clifford_simp.
+    - High Clifford ratio (clifford_ratio > config.clifford_ratio_high):
+        run interior_clifford_simp aggressively, skip gadget passes if no T-gates.
+    - Dense graph (density > config.density_threshold):
+        run pivot_simp before lcomp_simp (pivot reduces edges faster on dense graphs).
+    - Default:
+        equivalent to full_reduce (standard PyZX strategy).
+
+    All paths converge to a fixpoint loop. The adaptive selection only affects
+    the *order* of passes in the first iterations, not correctness.
+    """
+    if config is None:
+        config = DEFAULT_SIMPLIFY_CONFIG
+
+    # Ensure graph-like form
+    if not is_graph_like(g):
+        to_graph_like(g)
+
+    profile = _graph_profile(g)
+
+    if profile["t_ratio"] > config.t_ratio_high:
+        # T-gate-dense: gadget/supplementarity first, then Clifford cleanup
+        _adaptive_reduce_t_heavy(g, config, quiet=quiet, stats=stats)
+    elif profile["clifford_ratio"] > config.clifford_ratio_high:
+        # Clifford-heavy: aggressive interior_clifford, skip gadget unless needed
+        _adaptive_reduce_clifford_heavy(g, config, quiet=quiet, stats=stats)
+    elif profile["density"] > config.density_threshold:
+        # Dense graph: pivot before lcomp to reduce edge count faster
+        _adaptive_reduce_dense(g, config, quiet=quiet, stats=stats)
+    else:
+        # Default: standard full_reduce strategy
+        full_reduce(g, quiet=quiet, stats=stats)
+
+
+def _adaptive_reduce_t_heavy(
+    g: BaseGraph[VT, ET],
+    config: "ZXSimplifyConfig",
+    quiet: bool,
+    stats: Optional[Stats],
+) -> None:
+    """Adaptive strategy for T-gate-dense circuits."""
+    # Phase gadgetization first to expose T-gates as gadgets
+    pivot_gadget_simp(g, quiet=quiet, stats=stats)
+    gadget_simp(g, quiet=quiet, stats=stats)
+    if config.enable_supplementarity:
+        supplementarity_simp(g, quiet=quiet, stats=stats)
+    # Then Clifford cleanup in a loop
+    for _ in range(config.max_iterations):
+        c1 = clifford_simp(g, quiet=quiet, stats=stats)
+        c2 = gadget_simp(g, quiet=quiet, stats=stats)
+        c3 = pivot_gadget_simp(g, quiet=quiet, stats=stats)
+        if config.enable_supplementarity:
+            c4 = supplementarity_simp(g, quiet=quiet, stats=stats)
+        else:
+            c4 = 0
+        interior_clifford_simp(g, quiet=quiet, stats=stats)
+        if c1 + c2 + c3 + c4 == 0:
+            break
+
+
+def _adaptive_reduce_clifford_heavy(
+    g: BaseGraph[VT, ET],
+    config: "ZXSimplifyConfig",
+    quiet: bool,
+    stats: Optional[Stats],
+) -> None:
+    """Adaptive strategy for Clifford-heavy circuits (few or zero T-gates)."""
+    # Aggressive Clifford simplification
+    for _ in range(config.max_iterations):
+        c1 = interior_clifford_simp(g, quiet=quiet, stats=stats)
+        c2 = pivot_boundary_simp(g, quiet=quiet, stats=stats)
+        if c1 + c2 == 0:
+            break
+    # One pass of gadget reduction in case T-gates showed up after Clifford cleanup
+    pivot_gadget_simp(g, quiet=quiet, stats=stats)
+    gadget_simp(g, quiet=quiet, stats=stats)
+    interior_clifford_simp(g, quiet=quiet, stats=stats)
+
+
+def _adaptive_reduce_dense(
+    g: BaseGraph[VT, ET],
+    config: "ZXSimplifyConfig",
+    quiet: bool,
+    stats: Optional[Stats],
+) -> None:
+    """Adaptive strategy for dense graphs: pivot before lcomp to reduce edge count."""
+    spider_simp(g, quiet=quiet, stats=stats)
+    to_gh(g)
+    # Dense-first: run pivot before lcomp
+    for _ in range(config.max_iterations):
+        c1 = id_simp(g, quiet=quiet, stats=stats)
+        c2 = spider_simp(g, quiet=quiet, stats=stats)
+        c3 = pivot_simp(g, quiet=quiet, stats=stats)
+        c4 = lcomp_simp(g, quiet=quiet, stats=stats)
+        if c1 + c2 + c3 + c4 == 0:
+            break
+    # Boundary pivots to finalise
+    pivot_boundary_simp(g, quiet=quiet, stats=stats)
+    # Gadget passes
+    pivot_gadget_simp(g, quiet=quiet, stats=stats)
+    for _ in range(config.max_iterations):
+        clifford_simp(g, quiet=quiet, stats=stats)
+        c1 = gadget_simp(g, quiet=quiet, stats=stats)
+        interior_clifford_simp(g, quiet=quiet, stats=stats)
+        c2 = pivot_gadget_simp(g, quiet=quiet, stats=stats)
+        if c1 + c2 == 0:
+            break
+
+
+# A3: iterative full_reduce → extract → full_reduce
+
+def iterative_full_reduce(
+    g: BaseGraph[VT, ET],
+    *,
+    max_rounds: int = 3,
+    min_gain_ratio: float = 0.01,
+    quiet: bool = True,
+    stats: Optional[Stats] = None,
+) -> "zx.Circuit":
+    """A3: Iterate full_reduce → extract_circuit → full_reduce until convergence.
+
+    After each round of full_reduce + circuit extraction, the extracted circuit
+    is re-converted to a ZX graph.  Re-conversion can expose new simplification
+    opportunities (e.g. freshly introduced CNOT patterns become pivot candidates).
+    The loop stops when:
+    - the gate count reduction in a round is below `min_gain_ratio` (default 1%), or
+    - `max_rounds` is reached.
+
+    Parameters
+    ----------
+    g : BaseGraph
+        Input ZX graph (modified in-place during the first round, then discarded).
+    max_rounds : int
+        Maximum number of full_reduce → extract → re-convert iterations.
+    min_gain_ratio : float
+        Stop early when (prev_gates - current_gates) / prev_gates < min_gain_ratio.
+    quiet : bool
+        Suppress pyzx progress output.
+    stats : Stats | None
+        Optional stats collector forwarded to each simplification call.
+
+    Returns
+    -------
+    pyzx.Circuit
+        The best extracted circuit found across all rounds.
+    """
+    import pyzx as zx  # local import to avoid circular dependency at module level
+
+    # Round 0
+    full_reduce(g, quiet=quiet, stats=stats)
+    try:
+        best_circ = zx.extract.extract_circuit(g)
+    except Exception:
+        from pyzx.extract import extract_circuit
+        best_circ = extract_circuit(g)
+
+    best_gate_count = best_circ.stats_dict()["gates"]
+
+    for _round in range(1, max_rounds):
+        g2 = best_circ.to_graph()
+        full_reduce(g2, quiet=quiet, stats=stats)
+        try:
+            circ2 = zx.extract.extract_circuit(g2)
+        except Exception:
+            from pyzx.extract import extract_circuit
+            circ2 = extract_circuit(g2)
+
+        new_count = circ2.stats_dict()["gates"]
+        gain = (best_gate_count - new_count) / max(1, best_gate_count)
+        if not quiet:
+            logger.info("iterative_full_reduce round %d: %d → %d gates (gain=%.3f)",
+                        _round, best_gate_count, new_count, gain)
+
+        if new_count < best_gate_count:
+            best_circ = circ2
+            best_gate_count = new_count
+
+        if gain < min_gain_ratio:
+            break  # converged
+
+    return best_circ
+
 
 def teleport_reduce(g: BaseGraph[VT,ET], quiet:bool=True, stats:Optional[Stats]=None) -> BaseGraph[VT,ET]:
     """This simplification procedure runs :func:`full_reduce` in a way
@@ -468,103 +759,12 @@ def tcount(g: Union[BaseGraph[VT,ET], Circuit]) -> int:
             count += 1
     return count
 
-#The functions below haven't been updated in a while. Use at your own risk.
-
-def simp_iter(
-        g: BaseGraph[VT,ET],
-        name: str,
-        match: Callable[..., List[MatchObject]],
-        rewrite: Callable[[BaseGraph[VT,ET],List[MatchObject]],RewriteOutputType[VT,ET]]
-        ) -> Iterator[Tuple[BaseGraph[VT,ET],str]]:
-    """Version of :func:`simp` that instead of performing all rewrites at once, returns an iterator."""
-    i = 0
-    new_matches = True
-    while new_matches:
-        i += 1
-        new_matches = False
-        m = match(g)
-        if len(m) > 0:
-            etab, rem_verts, rem_edges, check_isolated_vertices = rewrite(g, m)
-            g.add_edge_table(etab)
-            g.remove_edges(rem_edges)
-            g.remove_vertices(rem_verts)
-            if check_isolated_vertices: g.remove_isolated_vertices()
-            yield g, name+str(i)
-            new_matches = True
-
-def pivot_iter(g: BaseGraph[VT,ET]) -> Iterator[Tuple[BaseGraph[VT,ET],str]]:
-    return simp_iter(g, 'pivot', match_pivot_parallel, pivot)
-
-def lcomp_iter(g: BaseGraph[VT,ET]) -> Iterator[Tuple[BaseGraph[VT,ET],str]]:
-    return simp_iter(g, 'lcomp', match_lcomp_parallel, lcomp)
-
-def bialg_iter(g: BaseGraph[VT,ET]) -> Iterator[Tuple[BaseGraph[VT,ET],str]]:
-    return simp_iter(g, 'bialg', match_bialg_parallel, bialg)
-
-def spider_iter(g: BaseGraph[VT,ET]) -> Iterator[Tuple[BaseGraph[VT,ET],str]]:
-    return simp_iter(g, 'spider', match_spider_parallel, spider)
-
-def id_iter(g: BaseGraph[VT,ET]) -> Iterator[Tuple[BaseGraph[VT,ET],str]]:
-    return simp_iter(g, 'id', match_ids_parallel, remove_ids)
-
-def pivot_gadget_iter(g: BaseGraph[VT,ET]) -> Iterator[Tuple[BaseGraph[VT,ET],str]]:
-    return simp_iter(g, 'pivot_gadget', match_pivot_gadget, pivot)
-
-def gadget_iter(g: BaseGraph[VT,ET]) -> Iterator[Tuple[BaseGraph[VT,ET],str]]:
-    return simp_iter(g, 'gadget', match_phase_gadgets, merge_phase_gadgets)
-
-def pivot_boundary_iter(g: BaseGraph[VT,ET]) -> Iterator[Tuple[BaseGraph[VT,ET],str]]:
-    return simp_iter(g, 'pivot_boundary', match_pivot_boundary, pivot)
-
-def clifford_iter(g: BaseGraph[VT,ET]) -> Iterator[Tuple[BaseGraph[VT,ET],str]]:
-    ok = True
-    while ok:
-        ok = False
-        for g, step in interior_clifford_iter(g):
-            yield g, step
-        for g, step in pivot_boundary_iter(g):
-            ok = True
-            yield g, step
-
-def interior_clifford_iter(g: BaseGraph[VT,ET]) -> Iterator[Tuple[BaseGraph[VT,ET],str]]:
-    yield from spider_iter(g)
-    to_gh(g)
-    yield g, "to_gh"
-    ok = True
-    while ok:
-        ok = False
-        for g, step in id_iter(g):
-            ok = True
-            yield g, step
-        for g, step in spider_iter(g):
-            ok = True
-            yield g, step
-        for g, step in pivot_iter(g):
-            ok = True
-            yield g, step
-        for g, step in lcomp_iter(g):
-            ok = True
-            yield g, step
-
-def full_reduce_iter(g: BaseGraph[VT,ET]) -> Iterator[Tuple[BaseGraph[VT,ET],str]]:
-    yield from interior_clifford_iter(g)
-    yield from pivot_gadget_iter(g)
-    ok = True
-    while ok:
-        ok = False
-        for g, step in clifford_iter(g):
-            yield g, f"clifford -> {step}"
-        for g, step in gadget_iter(g):
-            ok = True
-            yield g, f"gadget -> {step}"
-        for g, step in interior_clifford_iter(g):
-            yield g, f"interior_clifford -> {step}"
-        for g, step in pivot_gadget_iter(g):
-            ok = True
-            yield g, f"pivot_gadget -> {step}"
+# fix P6: legacy iterator functions (simp_iter, pivot_iter, clifford_iter, etc.)
+# moved to src/ZX/_legacy.py — they were unmaintained and did not support
+# AnnotatedZX.  Import from there if needed for debugging/visualization.
 
 def is_graph_like(g: BaseGraph[VT,ET], strict:bool=False) -> bool:
-    """Checks if a ZX-diagram is graph-like: 
+    """Checks if a ZX-diagram is graph-like:
     only contains Z-spiders which are connected by Hadamard edges.
     If `strict` is True, then also checks that each boundary vertex is connected to a Z-spider,
     and that each Z-spider is connected to at most one boundary."""
@@ -574,20 +774,15 @@ def is_graph_like(g: BaseGraph[VT,ET], strict:bool=False) -> bool:
         if g.type(v) not in [VertexType.Z, VertexType.BOUNDARY]:
             return False
 
-    for v1, v2 in itertools.combinations(g.vertices(), 2):
-        if not g.connected(v1, v2):
-            continue
-
+    # fix P4: iterate over edges O(m) instead of combinations(vertices, 2) O(n^2)
+    for e in g.edges():
+        v1, v2 = g.edge_st(e)
+        # self-loop check
+        if v1 == v2:
+            return False
         # Z-spiders are only connected via Hadamard edges
         if g.type(v1) == VertexType.Z and g.type(v2) == VertexType.Z \
-           and g.edge_type(g.edge(v1, v2)) != EdgeType.HADAMARD:
-            return False
-
-        # FIXME: no parallel edges
-
-    # no self-loops
-    for v in g.vertices():
-        if g.connected(v, v):
+           and g.edge_type(e) != EdgeType.HADAMARD:
             return False
 
     if strict:
@@ -611,8 +806,12 @@ def to_graph_like(g: Union[BaseGraph[VT,ET], Any]) -> None:
     """Puts a ZX-diagram in graph-like form."""
     gx = _ax_graph(g)
 
+    # NOTE: to_gh operates on gx (raw BaseGraph) because it only mutates vertex/edge types.
+    # spider_simp operates on g (possibly AnnotatedZX) so that annotation bookkeeping in
+    # simp() is triggered.  This asymmetry is intentional — do not "fix" without updating
+    # the AnnotatedZX annotation policy.  (See related issue from P1 audit.)
     to_gh(gx)
-    spider_simp(g, quiet=True)  # <-- g peut être AnnotatedZX désormais    
+    spider_simp(g, quiet=True)
     # turn all red spiders into green spiders
     to_gh(gx)
 
@@ -636,14 +835,14 @@ def to_graph_like(g: Union[BaseGraph[VT,ET], Any]) -> None:
                 z1 = gx.add_vertex(ty=VertexType.Z)
                 z2 = gx.add_vertex(ty=VertexType.Z)
                 z3 = gx.add_vertex(ty=VertexType.Z)
-                gx.remove_edge(g.edge(v, n))
+                gx.remove_edge(gx.edge(v, n))  # fix P1: use gx instead of g
                 gx.add_edge((v, z1), edgetype=EdgeType.SIMPLE)
                 gx.add_edge((z1, z2), edgetype=EdgeType.HADAMARD)
                 gx.add_edge((z2, z3), edgetype=EdgeType.HADAMARD)
                 gx.add_edge((z3, n), edgetype=EdgeType.SIMPLE)
-            else: # g.type(n) == VertexType.H_BOX
+            else: # gx.type(n) == VertexType.H_BOX
                 z = gx.add_vertex(ty=VertexType.Z)
-                gx.remove_edge(g.edge(v, n))
+                gx.remove_edge(gx.edge(v, n))  # fix P1: use gx instead of g
                 gx.add_edge((v, z), edgetype=EdgeType.SIMPLE)
                 gx.add_edge((z, n), edgetype=EdgeType.SIMPLE)
 

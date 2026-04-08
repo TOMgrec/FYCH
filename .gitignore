@@ -16,3 +16,45 @@ log.txt
 */log.txt
 /resource/QASMBench/small/
 /stats/results/
+/results/*
+resource/circuits
+
+# Python packaging / build artifacts
+dist/
+build/
+*.egg-info/
+
+# Bytecode variants
+*.pyo
+
+# Test / CI caches
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS — Windows thumbnails (project runs on Windows)
+Thumbs.db
+
+# Extra env files (.env already covered, add variants)
+*.env
+
+# Benchmark CSV outputs (root-level)
+benchmark_results.csv
+benchmark_summary.csv
+window_calibration_data.csv
+
+# IBM Quantum credentials / tokens
+ibm_quantum_token.txt
+*.token
+qiskit-ibm.json
+base_train_orig_Fashion-MNIST_f95.zip
+small/
+data/
+benchmark_zx_log/
+export_pour_rapport
+figures
+latex_rapport
+benchmarks

@@ -7,6 +7,9 @@ import sys
 import argparse
 from tests.test_unitary_synth import pennylane_2q_run_roundtrip_unitary_test, synth_2q_runs_pennylane_equiv_test
 
+# R2: removed dead import (tests_zx_pass module does not exist)
+
+from tests.swap_remap import test_hail_remap, test_iter_qmr, test_iter_parallel, test_kqmr
 from tests.test_unitary_synth import (
     unitary_matrix_matches_qiskit_test,
     pennylane_run_roundtrip_unitary_test,
@@ -36,7 +39,6 @@ TESTS = [
     {"name": "Réordonnancement Naïf 1", "func": reordonnancement_naif1_test, "code": "r1"},
     {"name": "HailQMR", "func": test_hail_remap, "code":"hr"},
     {"name": "KQMR", "func": test_kqmr, "code":"kqmr"},
-    # {"name": "RDQMR", "func": test_rdqmr, "code":"rq"},
     {"name": "Gate.unitary vs Qiskit", "func": unitary_matrix_matches_qiskit_test, "code": "um"},
     {"name": "Pennylane roundtrip 1q (interne)", "func": pennylane_run_roundtrip_unitary_test, "code": "plrt"},
     {"name": "Pennylane roundtrip 2q (interne)", "func": pennylane_2q_run_roundtrip_unitary_test, "code": "plrt2"},
