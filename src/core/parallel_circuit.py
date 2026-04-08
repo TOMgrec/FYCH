@@ -91,6 +91,9 @@ class ParallelCircuit:
         for qubit in range(nbQubits):
             self.qubitCircuits[qubit].prepend(*ParallelOp.from_gate(DummyGate()))
 
+    def nb_gates(self):
+        return sum(qubit.length-1 for qubit in self.qubitCircuits)
+
     def add_op(self, op: Op):
         """Ajoute une porte à un qubit spécifique dans le circuit.
         Args:
@@ -452,24 +455,29 @@ class IterParallel:
                     found_ids[node.value.id] = q
         return pos_ops
 
-    def get_all_layers(self) -> list[list[Op]]:
-            """Renvoie la liste des layers après l'itérateur.
-            
-            Returns:
-                list[list[Op]]: La liste des layers d'opérations après l'itérateur.
-            """
-            workit = self.copy()
+    def get_all_layers(self, max_nb_gate: int|None = None, max_nb_layer: int|None = None) -> list[list[Op]]:
+        """Renvoie la liste des layers après l'itérateur.
+
+        Returns:
+            list[list[Op]]: La liste des layers d'opérations après l'itérateur.
+        """
+        workit = self.copy()
+        workli = workit.get_layer()
+        layers = [workli]
+        if max_nb_gate is None:
+            max_nb_gate = self.ref_pcirc.nb_gates() + 1
+        if max_nb_layer is None:
+            max_nb_layer = self.ref_pcirc.nb_gates() + 1
+        nb_gate = 0
+        nb_layer = 0
+        while  len(workli) != 0 and nb_gate < max_nb_gate and nb_layer < max_nb_layer:
+            for op in workli :
+                workit.forward(op)
             workli = workit.get_layer()
-            layers = [workli]
-            while  len(workli) != 0 : ###### Que se passe t'il quand on avance après le circuit dans forward
-                try :
-                    for op in workli : 
-                        workit.forward(op)
-                    workli = workit.get_layer()
-                except Exception as e :
-                    break
-                layers.append(workli)
-            return layers
+            layers.append(workli)
+            nb_gate += len(workli)
+            nb_layer += 1
+        return layers
 
     
 
