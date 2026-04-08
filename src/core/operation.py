@@ -2,6 +2,7 @@ from src.core.gate import Gate, SWAP
 from src.utils.linked_list import LinkedList, Node
 import networkx as nx
 from src.utils.error import GateError
+from typing import Self
 
 class Op:
 
@@ -80,6 +81,13 @@ class OpList(LinkedList[Op]):
     def insert_sublist(self, node: Node[Op], sublist: 'OpList') -> Node[Op]:
         assert sublist.nbqubits <= self.nbqubits, "Le nombre de qubits des sous-listes doit être inférieur ou égal"
         return super().insert_sublist(node, sublist)
+
+    def copy(self) -> Self:
+        import copy
+        new_list = type(self)(self.nbqubits)
+        for elem in self:
+            new_list.append(copy.deepcopy(elem))
+        return new_list
 
     def __str__(self):
         return super().display()

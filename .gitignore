@@ -58,3 +58,5 @@ export_pour_rapport
 figures
 latex_rapport
 benchmarks
+
+/stats/results_qasmbench_small/
