@@ -4,6 +4,7 @@ from src.utils.linked_list import LinkedList, Node
 from abc import ABC, abstractmethod
 from typing import Iterable, Self, Type, Callable
 from src.utils.error import GateError
+from src.utils.mapping import Mapping
 
 
 class ParallelOp:
@@ -322,6 +323,9 @@ class IterParallel:
             layer_orderer = layer_orderer()
         self.layer_orderer = layer_orderer
         self.layer_orderer.link(self)
+
+    def permute_qubits(self, perm: Mapping):
+        self.head_iter = [self.head_iter[perm.transform(i,False)] for i in range(self.nbqubits)]
 
     def copy(self) -> Self:
         """Copie l'itérateur."""
