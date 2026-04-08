@@ -8,6 +8,7 @@
 env/
 resource/circuits/data_folder
 brouillon.py
+brouillon_bis.py
 CLAUDE.md
 AI.md
 *.log
@@ -60,3 +61,4 @@ latex_rapport
 benchmarks
 
 /stats/results_qasmbench_small/
+/stats/QASMBench_results/

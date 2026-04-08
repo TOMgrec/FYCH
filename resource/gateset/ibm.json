@@ -141,18 +141,53 @@
         "RX": {
             "decomposition": [
                 {
-                    "gate": "U",
+                    "gate": "RZ",
                     "qubits": [0],
-                    "params": ["theta", "-pi/2", "pi/2"]
+                    "params": ["pi/2"]
+                },
+                {
+                    "gate": "SX",
+                    "qubits": [0],
+                    "params": []
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [0],
+                    "params": ["theta+pi"]
+                },
+                {
+                    "gate": "SX",
+                    "qubits": [0],
+                    "params": []
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [0],
+                    "params": ["5*pi/2"]
                 }
             ]
         },
         "RY": {
             "decomposition": [
                 {
-                    "gate": "U",
+                    "gate": "SX",
                     "qubits": [0],
-                    "params": ["theta", 0, 0]
+                    "params": []
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [0],
+                    "params": ["theta+pi"]
+                },
+                {
+                    "gate": "SX",
+                    "qubits": [0],
+                    "params": []
+                },
+                {
+                    "gate": "RZ",
+                    "qubits": [0],
+                    "params": ["3*pi"]
                 }
             ]
         },
