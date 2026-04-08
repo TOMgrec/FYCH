@@ -351,12 +351,16 @@ def worker_eval( chunk, nb_q, layers, dist_matrix, topo_diameter, weight_func):
             # Calcul heuristique
             h = 0
             L = len(layers)
-            for i in range(min(L, 7)):
+            counter = 0
+            i = 0
+            while  counter < 30 and i < L :
+                counter += len(layers[i])
                 w = weight_func(i, L)
                 for gate in layers[i]:
                     u, v = gate.qubits
                     d = dist_matrix[permu[u]][permu[v]]
                     h += w * (topo_diameter + 1 - d)
+                i += 1
             
             if avg > best_local_avg or (avg == best_local_avg and h > best_local_h):
                 best_local_avg = avg
