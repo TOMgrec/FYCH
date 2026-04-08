@@ -29,7 +29,7 @@ from networkx.algorithms.isomorphism import GraphMatcher
 from src.core.parallel_circuit import IterParallel, NaifLayerOrderer, ParallelCircuit
 from src.core.circuit import Circuit, Op
 from src.utils.mapping import Mapping
-from src.remapping.swap import IterQMR, TimeOrderer
+from src.remapping.swap import IterQMR, TimeOrderer, NextKQMR
 
 from itertools import permutations
 import itertools
@@ -101,7 +101,7 @@ def swaps_to_perm(circuit: Circuit, li: list[tuple[int, int]]):
 
 
 class HailQMR(IterQMR):
-    def __init__(self, circuit, layer_orderer, depth=3, long=3, weight_func: Callable[[int], float] = None, pw=1):
+    def __init__(self, circuit, layer_orderer, depth=3, long=4, weight_func: Callable[[int], float] = None, pw=0.9, k = 3, activate_nextk=True):
         super().__init__(circuit, layer_orderer)
         self.counter = 0
         self.depth = depth
@@ -112,7 +112,10 @@ class HailQMR(IterQMR):
             self.weight_func = default_weight_func
         else:
             self.weight_func = weight_func
-
+        self.nextk = NextKQMR(circuit, layer_orderer)
+        self.nextk.K = k
+        self.nextk.topo = self.topo
+        self.activate_nextk = activate_nextk
 
     def get_executable2q(self, permu: Mapping) -> list[tuple[int, int]]:
         layers = self.iter_parallel.get_all_layers()
@@ -192,12 +195,19 @@ class HailQMR(IterQMR):
             return ([], li_gatex)
         else :
             li_cand, avg = self.get_bests_sw_parallel(n_workers=8)
-            if len(li_cand) > 0  and avg > 0:
+            if self.activate_nextk :
+                if len(li_cand) > 0 and avg > 0.31 :
+                    print("HAIL found good candidate with average : ", avg, "list : ", li_cand)
+                    return li_cand
+                #layers = iter_parallel.get_all_layers(max_nb_layer=1)
+                #self.nextk.K = len(layers[0])
+                return self.nextk.calc_swaps(iter_parallel)
+
+            elif len(li_cand) > 0  and avg > 0:
                 print("there is candidate swaps, average : ", avg, "list : ", li_cand)
                 return li_cand
             else :
                 self.counter += 1
-                print("No candidate swaps found, counter : ", self.counter)
                 layers = iter_parallel.get_all_layers()
                 min_d = self.topo_diameter + 1
                 prov = []
