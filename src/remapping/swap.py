@@ -220,6 +220,29 @@ class NextKQMR(IterQMR):
         best_pss, (lpss, v) = min(explored_edges.items(), key=lambda item: item[1][1]['value'])
         return [best_pss] + lpss, self.update_valuate(v, best_pss)
 
+    def rec2_search(self, iter_parallel: IterParallel, k: int, perm: Mapping) -> tuple[list[PathSwapSave], dict[str, int]]:
+        """
+        Recursive routine made to explore upcoming layers.
+        :param iter_parallel: State of the search
+        :param k: Recurrence depth
+        :param perm: Permutation of the search
+        :return: List of PathSwapSave _and_ number of swaps inserted
+        """
+        if k==0:
+            return [], self.end_valuate(iter_parallel)
+        w_gates = iter_parallel.get_layer()
+        if w_gates:
+            return [], {"value": 0}
+        explored_edges: dict[PathSwapSave, tuple[list[PathSwapSave], dict[str, int]]] = {}
+        for w_gate in w_gates:
+            a,b = perm[w_gate.qubits[0]], perm[w_gate.qubits[1]]
+            for pss in self.all_paths[(a, b)]:
+                permC = perm.copy()
+                pss.apply_swaps(permC)
+                explored_edges[pss] = self.rec_search(iter_parallel.copy(), k-1, permC)
+        best_pss, (lpss, v) = min(explored_edges.items(), key=lambda item: item[1][1]['value'])
+        return [best_pss] + lpss, self.update_valuate(v, best_pss)
+
     def calc_swaps(self, iter_parallel: IterParallel) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
         lpss, _ = self.rec_search(iter_parallel, self.K, Mapping(n=self.nbqubits))
         return lpss[0].swaps, [lpss[0].edge_end]
