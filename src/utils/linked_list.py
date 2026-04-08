@@ -1,4 +1,4 @@
-from typing import Generic, TypeVar
+from typing import Generic, TypeVar, Self
 
 T = TypeVar('T')
 
@@ -122,7 +122,7 @@ class LinkedList(Generic[T]):
             current = current.next
         return " ; ".join(elems)
 
-    def copy(self) -> 'LinkedList[T]':
+    def copy(self) -> Self:
         import copy
         new_list = LinkedList()
         for elem in self:
