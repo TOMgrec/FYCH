@@ -101,12 +101,13 @@ def swaps_to_perm(circuit: Circuit, li: list[tuple[int, int]]):
 
 
 class HailQMR(IterQMR):
-    def __init__(self, circuit, layer_orderer, depth=3, long=4, weight_func: Callable[[int], float] = None, pw=0.9, k = 3, activate_nextk=True):
+    def __init__(self, circuit, layer_orderer, depth=3, long=3, pw=1, weight_func: Callable[[int], float] = None, k = 3, activate_nextk=True):
         super().__init__(circuit, layer_orderer)
         self.counter = 0
         self.depth = depth
         self.long = long
         self.dist_matrix = dict(nx.all_pairs_shortest_path_length(self.topo))
+        self.pw = pw
         self.topo_diameter = nx.diameter(self.topo)
         if weight_func is None:
             self.weight_func = default_weight_func
@@ -116,6 +117,18 @@ class HailQMR(IterQMR):
         self.nextk.K = k
         self.nextk.topo = self.topo
         self.activate_nextk = activate_nextk
+
+    def set_long(self, l):
+        self.long = license
+    
+    def set_depth(self, d):
+        self.depth = d
+    
+    def set_pw(self, pw):
+        self.pw = pw
+    
+    def set_activate_nextk(self, b):
+        self.activate_nextk = b
 
     def get_executable2q(self, permu: Mapping) -> list[tuple[int, int]]:
         layers = self.iter_parallel.get_all_layers()
@@ -197,14 +210,14 @@ class HailQMR(IterQMR):
             li_cand, avg = self.get_bests_sw_parallel(n_workers=8)
             if self.activate_nextk :
                 if len(li_cand) > 0 and avg > 0.31 :
-                    print("HAIL found good candidate with average : ", avg, "list : ", li_cand)
+                    #print("HAIL found good candidate with average : ", avg, "list : ", li_cand)
                     return li_cand
                 #layers = iter_parallel.get_all_layers(max_nb_layer=1)
                 #self.nextk.K = len(layers[0])
                 return self.nextk.calc_swaps(iter_parallel)
 
             elif len(li_cand) > 0  and avg > 0:
-                print("there is candidate swaps, average : ", avg, "list : ", li_cand)
+                #print("there is candidate swaps, average : ", avg, "list : ", li_cand)
                 return li_cand
             else :
                 self.counter += 1
@@ -287,6 +300,7 @@ class HailQMR(IterQMR):
         diameter = self.topo_diameter
         nb_q = self.nbqubits
         w_func = self.weight_func # La fonction de poids (ex: lambda i, L: (L-i)**1.7)
+        pw = self.pw
 
         # 2. GÉNÉRATEUR ET CHUNKING
         # On génère les séquences à tester
@@ -316,7 +330,8 @@ class HailQMR(IterQMR):
                     target_layers, 
                     dist_mat, 
                     diameter, 
-                    w_func
+                    w_func,
+                    pw
                 )
                 for chunk in chunk_generator(sequence_gen, 2000)
             ]
@@ -337,7 +352,7 @@ class HailQMR(IterQMR):
 
         return final_res, best_overall_avg
 
-def worker_eval( chunk, nb_q, layers, dist_matrix, topo_diameter, weight_func):
+def worker_eval( chunk, nb_q, layers, dist_matrix, topo_diameter, weight_func, pw):
         """
         Fonction exécutée par chaque cœur CPU sur un bloc de séquences.
         """
@@ -365,7 +380,7 @@ def worker_eval( chunk, nb_q, layers, dist_matrix, topo_diameter, weight_func):
             i = 0
             while  counter < 30 and i < L :
                 counter += len(layers[i])
-                w = weight_func(i, L)
+                w = weight_func(i, L, pw)
                 for gate in layers[i]:
                     u, v = gate.qubits
                     d = dist_matrix[permu[u]][permu[v]]

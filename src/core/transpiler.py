@@ -181,6 +181,20 @@ class Transpiler:
         router.rout()
         self.circuit = router.get_circuit()
         return self
+    
+    def qubit_mapping_routing_hail(self, qubit_mapper: Callable[[Circuit], Mapping], layer_orderer: LayerOrderer | Type[LayerOrderer], depth, long, pw, weight_func: Callable[[int], float] = None, activate_nextk=True):
+        try :
+             router = HailQMR(self.circuit, layer_orderer)
+             print("ok")
+        except Exception as e:            print("Error initializing HailQMR:", e)
+        router.set_depth(depth)
+        router.set_long(long)
+        router.set_pw(pw)
+        router.set_activate_nextk(activate_nextk)
+        router.init_mapping(qubit_mapper)
+        router.rout()
+        self.circuit = router.get_circuit()
+        return self
 
     def fusion(self):
         identity = {H, X, Y, Z, CX, SWAP}
