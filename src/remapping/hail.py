@@ -98,7 +98,10 @@ class DistWeightData:
 
 
 
-def dist_mapping(circuit: Circuit):
+def dist_mapping(circuit: Circuit, start_map: Mapping = None) -> Mapping:
+    if start_map is None:
+        start_map = Mapping(n=circuit.nbqubits)
+
     topo_distances = dict(nx.all_pairs_shortest_path_length(circuit.topo))
 
     pcirc = ParallelCircuit.from_oplist(circuit.get_ops())
@@ -175,7 +178,7 @@ def dist_mapping(circuit: Circuit):
 
         return best_mapping
 
-    return simulated_annealing(Mapping(n=circuit.nbqubits))
+    return simulated_annealing(start_map)
 
 
 
