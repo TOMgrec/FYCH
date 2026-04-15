@@ -478,11 +478,19 @@ def _run_single_pipeline_with_timeout(qc, info: dict, pipeline: str,
 # Worker function (one circuit, all its pipelines)
 # ===================================================================
 
-def process_one_circuit(circuit_info: dict) -> list[dict]:
-    """Process one circuit with all 6 pipelines.
+def process_one_circuit(circuit_info: dict,
+                        only_pipelines: list[str] | None = None,
+                        ) -> list[dict]:
+    """Process one circuit with selected pipelines.
 
     Called inside a ProcessPoolExecutor worker.
     Reloads the circuit from file. Returns a list of result dicts.
+
+    Parameters
+    ----------
+    only_pipelines : list[str] | None
+        If given, run only these pipelines (for --retry-errors).
+        If None, run all PIPELINES.
     """
     # Worker-level init
     logging.basicConfig(level=logging.WARNING)
@@ -490,12 +498,13 @@ def process_one_circuit(circuit_info: dict) -> list[dict]:
     warnings.filterwarnings("ignore")
     sys.setrecursionlimit(100_000)
 
+    pipelines_to_run = only_pipelines if only_pipelines else PIPELINES
     results: list[dict] = []
 
     # Reload circuit from file
     qc = _reload_qc(circuit_info)
     if qc is None:
-        for pipeline in PIPELINES:
+        for pipeline in pipelines_to_run:
             results.append({
                 "circuit_name": circuit_info["name"],
                 "category": circuit_info["category"],
@@ -512,7 +521,7 @@ def process_one_circuit(circuit_info: dict) -> list[dict]:
         return results
 
     # Run each pipeline
-    for pipeline in PIPELINES:
+    for pipeline in pipelines_to_run:
         t0 = time.perf_counter()
         result = _run_single_pipeline_with_timeout(
             qc, circuit_info, pipeline, TIMEOUT_S
@@ -791,6 +800,158 @@ def compute_and_print_statistics(csv_path: Path):
 
 
 # ===================================================================
+# Retry-errors mode
+# ===================================================================
+
+CSV_CLEAN = ROOT / "results" / "benchmark_final_clean.csv"
+CSV_RETRY = ROOT / "results" / "benchmark_retry_pw.csv"
+CSV_V2 = ROOT / "results" / "benchmark_final_v2.csv"
+
+
+def load_csv(path: Path) -> list[dict]:
+    rows = []
+    with open(path, "r", newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            rows.append(row)
+    return rows
+
+
+def retry_errors():
+    """Re-run only the (circuit, pipeline) pairs that had ERROR status."""
+    if not CSV_CLEAN.exists():
+        print(f"ERREUR: {CSV_CLEAN} introuvable. "
+              f"Lancer d'abord benchmarks/analyze_final.py", flush=True)
+        return
+
+    clean_rows = load_csv(CSV_CLEAN)
+
+    # Identify error pairs
+    error_pairs: set[tuple[str, str]] = set()
+    circuit_info_map: dict[str, dict] = {}
+    for row in clean_rows:
+        name = row["circuit_name"]
+        if "ERROR" in row.get("status", ""):
+            error_pairs.add((name, row["pipeline"]))
+        # Keep circuit metadata
+        if name not in circuit_info_map:
+            circuit_info_map[name] = {
+                "name": name,
+                "category": row["category"],
+                "n_qubits": int(row["n_qubits"]),
+                "n_gates_before": int(row["n_gates_before"]),
+                "n_cx_before": int(row["n_cx_before"]),
+            }
+
+    if not error_pairs:
+        print("Aucune paire en ERROR trouvee.", flush=True)
+        return
+
+    # Group by circuit → list of pipelines to retry
+    circuits_to_retry: dict[str, list[str]] = {}
+    for name, pip in error_pairs:
+        circuits_to_retry.setdefault(name, []).append(pip)
+
+    n_circuits = len(circuits_to_retry)
+    n_pairs = len(error_pairs)
+    print(f"=== RETRY ERRORS ===", flush=True)
+    print(f"Source : {CSV_CLEAN.name}", flush=True)
+    print(f"Circuits en erreur : {n_circuits}", flush=True)
+    print(f"Paires (circuit, pipeline) : {n_pairs}", flush=True)
+    print(f"Workers : {N_WORKERS}", flush=True)
+    print(f"Timeout : {TIMEOUT_S}s", flush=True)
+    print(flush=True)
+
+    for name in sorted(circuits_to_retry):
+        pips = ",".join(sorted(circuits_to_retry[name]))
+        info = circuit_info_map[name]
+        print(f"  {name:<50} [{pips}]", flush=True)
+    print(flush=True)
+
+    # We need source_path info to reload circuits → reload via
+    # load_all_circuit_paths and match by name
+    print("Chargement des circuits...", flush=True)
+    all_circuits = load_all_circuit_paths()
+    all_by_name = {c["name"]: c for c in all_circuits}
+
+    # Build retry tasks: each task = (circuit_info_with_path, [pipelines])
+    retry_tasks = []
+    for name, pips in circuits_to_retry.items():
+        if name in all_by_name:
+            retry_tasks.append((all_by_name[name], sorted(pips)))
+        else:
+            print(f"  WARNING: {name} introuvable dans les sources",
+                  flush=True)
+
+    if not retry_tasks:
+        print("Aucun circuit a retester.", flush=True)
+        return
+
+    # Init retry CSV
+    os.makedirs(CSV_RETRY.parent, exist_ok=True)
+    with open(CSV_RETRY, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=COLUMNS)
+        writer.writeheader()
+
+    # Run
+    completed = 0
+    total = len(retry_tasks)
+    n_ok_total = 0
+    n_err_total = 0
+
+    with concurrent.futures.ProcessPoolExecutor(
+            max_workers=N_WORKERS) as executor:
+        futures = {
+            executor.submit(process_one_circuit, ci, pips): (ci, pips)
+            for ci, pips in retry_tasks
+        }
+        for future in concurrent.futures.as_completed(futures):
+            ci, pips = futures[future]
+            completed += 1
+            try:
+                results = future.result()
+                save_results_batch(CSV_RETRY, results)
+                ok = sum(1 for r in results if r["status"] == "OK")
+                err = len(results) - ok
+                n_ok_total += ok
+                n_err_total += err
+                print(f"\n[{completed}/{total}] {ci['name']} : "
+                      f"{ok} OK, {err} ERR/TO", flush=True)
+            except Exception as e:
+                print(f"\n[{completed}/{total}] {ci['name']} : "
+                      f"CRASH {e}", flush=True)
+                n_err_total += len(pips)
+
+    print(f"\n{'='*60}", flush=True)
+    print(f"Retry termine : {n_ok_total} OK, {n_err_total} erreurs",
+          flush=True)
+    print(f"Resultats retry : {CSV_RETRY}", flush=True)
+
+    # Merge: clean + retry → v2
+    retry_rows = load_csv(CSV_RETRY)
+    retry_keys = {(r["circuit_name"], r["pipeline"]) for r in retry_rows}
+
+    merged = []
+    replaced = 0
+    for row in clean_rows:
+        key = (row["circuit_name"], row["pipeline"])
+        if key in retry_keys:
+            replaced += 1
+            continue  # skip — will be replaced by retry row
+        merged.append(row)
+    merged.extend(retry_rows)
+
+    with open(CSV_V2, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=COLUMNS)
+        writer.writeheader()
+        for r in merged:
+            writer.writerow(r)
+
+    print(f"Merge : {replaced} lignes remplacees", flush=True)
+    print(f"Fichier final : {CSV_V2} ({len(merged)} lignes)", flush=True)
+    print(f"{'='*60}", flush=True)
+
+
+# ===================================================================
 # Main
 # ===================================================================
 
@@ -798,7 +959,14 @@ def main():
     parser = argparse.ArgumentParser(description="Benchmark final PSC")
     parser.add_argument("--test", action="store_true",
                         help="Test rapide sur 3 circuits")
+    parser.add_argument("--retry-errors", action="store_true",
+                        help="Relancer uniquement les circuits en ERROR")
     args = parser.parse_args()
+
+    if args.retry_errors:
+        sys.setrecursionlimit(100_000)
+        retry_errors()
+        return
 
     sys.setrecursionlimit(100_000)
 

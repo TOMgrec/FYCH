@@ -389,12 +389,15 @@ class HailQMR(IterQMR):
     def get_bests_sw_parallel(self, max_long: int = 5, n_workers: int = None):
         """
         Version parallélisée avec factorisation préalable des données lourdes.
+
+        Fallback séquentiel automatique quand le ProcessPoolExecutor ne
+        peut pas démarrer (ex. contexte daemon d'un benchmark parallèle).
         """
         # 1. FACTORISATION PRÉALABLE (Effectuée 1 seule fois dans le main process)
         # On récupère toutes les couches et on peut même limiter à la profondeur 'depth'
         all_layers = self.iter_parallel.get_all_layers()
         target_layers = all_layers[:self.depth] # On ne traite que ce qui est utile
-        
+
         # Pré-calcul des constantes pour éviter les accès aux attributs 'self' dans les workers
         raw_edges = self.pre_calc_edges(target_layers)
         dist_mat = self.dist_matrix
@@ -415,34 +418,52 @@ class HailQMR(IterQMR):
                     break
                 yield chunk
 
-        # 3. EXÉCUTION PARALLÈLE
+        chunks = list(chunk_generator(sequence_gen, 2000))
+
+        # 3. EXÉCUTION (parallèle avec fallback séquentiel)
         best_overall_avg = 0.0
         best_overall_h = 0.0
         final_res = ([], [])
 
-        with ProcessPoolExecutor(max_workers=n_workers) as executor:
-            # On envoie 'target_layers' et les autres constantes une fois par chunk
-            # Note : Python va 'pickler' target_layers pour l'envoyer aux workers
-            futures = [
-                executor.submit(
-                    worker_eval, 
-                    chunk, 
-                    nb_q, 
-                    target_layers, 
-                    dist_mat, 
-                    diameter, 
-                    w_func,
-                    pw
+        try:
+            with ProcessPoolExecutor(max_workers=n_workers) as executor:
+                futures = [
+                    executor.submit(
+                        worker_eval,
+                        chunk,
+                        nb_q,
+                        target_layers,
+                        dist_mat,
+                        diameter,
+                        w_func,
+                        pw
+                    )
+                    for chunk in chunks
+                ]
+
+                for future in futures:
+                    res, avg, h = future.result()
+                    if res is None: continue
+
+                    if avg > best_overall_avg:
+                        best_overall_avg = avg
+                        best_overall_h = h
+                        final_res = res
+                    elif avg == best_overall_avg and h > best_overall_h:
+                        best_overall_h = h
+                        final_res = res
+
+        except (RuntimeError, AssertionError, OSError):
+            # Fallback séquentiel — nécessaire quand on est dans un
+            # worker daemon (ex. ProcessPoolExecutor du benchmark).
+            for chunk in chunks:
+                res, avg, h = worker_eval(
+                    chunk, nb_q, target_layers,
+                    dist_mat, diameter, w_func, pw
                 )
-                for chunk in chunk_generator(sequence_gen, 2000)
-            ]
+                if res is None:
+                    continue
 
-            # 4. RÉCOLTE ET COMPARAISON (Online)
-            for future in futures:
-                res, avg, h = future.result()
-                if res is None: continue
-
-                # Comparaison à deux niveaux (Average puis Heuristique)
                 if avg > best_overall_avg:
                     best_overall_avg = avg
                     best_overall_h = h
