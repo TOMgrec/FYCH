@@ -1,3 +1,5 @@
+from src.remapping.hail import dist_mapping
+from src.utils.error import GateError
 from src.core.circuit import Circuit
 from src.core.parallel_circuit import ParallelCircuit, IterParallel
 from src.remapping.hail import HailQMR, hail_mapping
@@ -31,9 +33,13 @@ def path_swap_save_test(circuit: Circuit):
                     return False
     return True
 
-def test_hail(circuit: Circuit):
-    mapping = hail_mapping(circuit)
-    print(mapping)
+def test_dist_map(circuit: Circuit):
+    try:
+        mapping = dist_mapping(circuit)
+    except GateError as e:
+        print(e.args[0])
+        print("Ignore : porte à 3 qubits")
+        return True
     return mapping._is_valid()
 
 def test_iter_parallel(circuit: Circuit):

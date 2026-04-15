@@ -9,7 +9,6 @@ from tests.test_unitary_synth import pennylane_2q_run_roundtrip_unitary_test, sy
 
 # R2: removed dead import (tests_zx_pass module does not exist)
 
-from tests.swap_remap import test_hail_remap, test_iter_qmr, test_iter_parallel, test_kqmr
 from tests.test_unitary_synth import (
     unitary_matrix_matches_qiskit_test,
     pennylane_run_roundtrip_unitary_test,
@@ -23,7 +22,7 @@ from tests.swap_remap import (
     test_iter_qmr,
     test_iter_parallel,
     test_kqmr,
-    test_rdqmr
+    test_dist_map,
 )
 
 TESTS = [
@@ -46,7 +45,8 @@ TESTS = [
     {"name": "Synthèse 2q Pennylane (équiv. circuit)", "func": synth_2q_runs_pennylane_equiv_test, "code": "s2q"},
     {"name": "ParallelCircuit après synth 1q", "func": parallel_conv_after_synth_test, "code": "pcs1q"},
     {"name": "transpile() après synth 1q", "func": transpile_chain_after_synth_test, "code": "ts1q"},
-    {"name": "PathSwapRemap", "func": path_swap_save_test, "code": "pss"}
+    {"name": "PathSwapRemap", "func": path_swap_save_test, "code": "pss"},
+    {"name": "Dist Mapping", "func": test_dist_map, "code": "dr"}
 ]
 
 

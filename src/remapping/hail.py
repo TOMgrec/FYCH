@@ -36,6 +36,8 @@ import itertools
 from src.utils.error import GateError
 from concurrent.futures import ProcessPoolExecutor
 
+import time, random, math
+from dataclasses import dataclass
 
 def default_weight_func(i, L, pw=1):
     """Fonction de poids par défaut : décroissante quadratique"""
@@ -80,6 +82,102 @@ def hail_mapping(circuit: Circuit):
         full_mapping[l] = p
     
     return Mapping(full_mapping)
+
+@dataclass
+class DistWeightData:
+    nb: int = 0
+    wnb: int = 0
+    score: int = 0
+
+    def add_elem(self, weight: int, score: int):
+        self.nb += 1
+        self.wnb += weight
+        self.score += weight * score
+
+
+
+
+
+def dist_mapping(circuit: Circuit):
+    topo_distances = dict(nx.all_pairs_shortest_path_length(circuit.topo))
+
+    pcirc = ParallelCircuit.from_oplist(circuit.get_ops())
+    it = IterParallel(pcirc, NaifLayerOrderer)
+    layers = it.get_all_layers()
+    weights: dict[tuple[int, int], DistWeightData] = {}
+    N = len(layers)
+    for i, layer in enumerate(layers):
+        for op in layer:
+            a, b = op.qubits
+            if (a, b) not in weights:
+                weights[(a, b)] = DistWeightData()
+                weights[(b, a)] = weights[(a, b)]
+            weights[(a, b)].add_elem(N - i - 1, topo_distances[a][b])
+    interaction_graph = nx.Graph()
+    edges_with_weights = [(u, v, poids.wnb) for (u, v), poids in weights.items()]
+    interaction_graph.add_weighted_edges_from(edges_with_weights)
+
+    topo_graph = circuit.topo
+
+    def calculate_swap_delta(mapping: Mapping, u, v):
+        """
+        Calcule la variation de coût (delta) si on permute les positions de u et v.
+        Si delta < 0, cela signifie que la permutation améliore (réduit) le coût.
+        """
+        delta = 0
+        pos_u = mapping[u]
+        pos_v = mapping[v]
+
+        # Variation de coût pour les arêtes connectées à 'u'
+        for n_u in interaction_graph.neighbors(u):
+            if n_u == v:
+                continue  # L'arête u-v ne change pas de coût lors d'une permutation u<->v
+            pos_n_u = mapping[n_u]
+            delta += weights[(u,n_u)].wnb * (topo_distances[pos_v][pos_n_u] - topo_distances[pos_u][pos_n_u])
+
+        # Variation de coût pour les arêtes connectées à 'v'
+        for n_v in interaction_graph.neighbors(v):
+            if n_v == u:
+                continue
+            pos_n_v = mapping[n_v]
+            delta += weights[(v,n_v)].wnb * (topo_distances[pos_u][pos_n_v] - topo_distances[pos_v][pos_n_v])
+
+        return delta
+
+    def simulated_annealing(mapping: Mapping, temp_init=100.0, cooling_rate=0.995, timeout=30):
+        start_time = time.time()
+        current_mapping = mapping.copy()
+        current_cost = 0
+
+        best_mapping = current_mapping.copy()
+        best_cost = current_cost
+
+        T = temp_init
+        nodes = list(interaction_graph.nodes)
+
+        while T > 0.01 and (time.time() - start_time < timeout):
+            # Choisir deux qubits au hasard pour un swap
+            u, v = random.sample(nodes, 2)
+
+            delta = calculate_swap_delta(current_mapping, u, v)
+
+            # Acceptation si delta < 0 OU avec une probabilité dépendante de T
+            if delta < 0 or random.random() < math.exp(-delta / T):
+                current_mapping.prepend_swap(u, v)
+                current_cost += delta
+
+                # Garder trace du meilleur résultat absolu
+                if current_cost < best_cost:
+                    best_cost = current_cost
+                    best_mapping = current_mapping.copy()
+
+            T *= cooling_rate  # Refroidissement
+
+        return best_mapping
+
+    return simulated_annealing(Mapping(n=circuit.nbqubits))
+
+
 
 
 def verify_hail(circuit: Circuit):
