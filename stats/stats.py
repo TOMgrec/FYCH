@@ -1,4 +1,4 @@
-import os
+import os, time
 import csv
 import networkx as nx
 import random as rd
@@ -166,10 +166,15 @@ class BenchmarkSuite:
         qiskit_before = original_circuit.to_qiskit()
         metrics_before = {m["name"]: m["metric"](qiskit_before) for m in self.metrics}
 
+        exec_time = None
+
         # 3.2 Transpilation
         try:
             transpiler = Transpiler(original_circuit)
+            start_time = time.perf_counter()
             transpile_func(transpiler)
+            end_time = time.perf_counter()
+            exec_time = end_time - start_time
             qiskit_after = transpiler.circuit.to_qiskit()
             # self._check_transpilation_validity(original_circuit, transpiler.circuit) # beware really long
             status = "SUCCESS"
@@ -189,6 +194,7 @@ class BenchmarkSuite:
             "circuit_name": c_name,
             "status": status,
             "error": error_msg,
+            "time": exec_time,
             "original_circuit_str": str(original_circuit),
             "transpiled_circuit_str": transpiled_str,
             "metrics_before": metrics_before,
@@ -217,7 +223,8 @@ class BenchmarkSuite:
                 if res['status'] == "FAILED":
                     f.write(f"!! ECHEC DE LA TRANSPILATION : {res['error']} !!\n\n")
                     continue
-                
+                f.write(f"\t-> Time : {res['time']}\n")
+
                 f.write("\nCircuit initial :\n")
                 f.write(res['original_circuit_str'])
                 f.write("\n\nMétriques AVANT :\n")
@@ -233,7 +240,7 @@ class BenchmarkSuite:
         """Génère les fichiers CSV (Résultats bruts, Bilan Catégorie, Bilan Global)."""
         # --- 1. CSV RAW (Tous les résultats) ---
         metric_names = [m["name"] for m in self.metrics]
-        headers = ["Method", "Category", "Circuit", "Status"] 
+        headers = ["Method", "Category", "Circuit", "Status", "Time"]
         headers += [f"{m}_before" for m in metric_names] + [f"{m}_after" for m in metric_names]
         
         raw_path = os.path.join(self.output_dir, f"raw.csv")
@@ -241,7 +248,7 @@ class BenchmarkSuite:
             writer = csv.writer(f)
             writer.writerow(headers)
             for r in self.results:
-                row = [r['method'], r['category'], r['circuit_name'], r['status']]
+                row = [r['method'], r['category'], r['circuit_name'], r['status'], r['time']]
                 row += [r['metrics_before'].get(m, "") for m in metric_names]
                 row += [r['metrics_after'].get(m, "") for m in metric_names]
                 writer.writerow(row)
@@ -255,11 +262,14 @@ class BenchmarkSuite:
             cat = r['category']
             
             if meth not in stats: stats[meth] = {}
-            if cat not in stats[meth]: stats[meth][cat] = {"count": 0}
-            if "global" not in stats[meth]: stats[meth]["global"] = {"count": 0}
+            if cat not in stats[meth]: stats[meth][cat] = {"count": 0, "time": 0}
+            if "global" not in stats[meth]: stats[meth]["global"] = {"count": 0, "time": 0}
             
             stats[meth][cat]["count"] += 1
             stats[meth]["global"]["count"] += 1
+
+            stats[meth][cat]["time"] += r['time']
+            stats[meth]["global"]["time"] += r['time']
             
             for m in metric_names:
                 # Accumulation Catégorie
@@ -277,15 +287,16 @@ class BenchmarkSuite:
         summary_path = os.path.join(self.output_dir, "summary.csv")
         with open(summary_path, "w", newline='') as f:
             writer = csv.writer(f)
-            writer.writerow(["Method", "Scope (Category or Global)", "Count"] + 
+            writer.writerow(["Method", "Scope (Category or Global)", "Count", "Time"] +
                             [f"Avg_{m}_before" for m in metric_names] + 
                             [f"Avg_{m}_after" for m in metric_names])
             
             for meth, categories in stats.items():
                 for cat, data in categories.items():
                     count = data["count"]
+                    exec_time = data["time"]
                     if count == 0: continue
-                    row = [meth, cat, count]
+                    row = [meth, cat, count, exec_time/count]
                     row += [data[f"{m}_before"]/count for m in metric_names]
                     row += [data[f"{m}_after"]/count for m in metric_names]
                     writer.writerow(row)
