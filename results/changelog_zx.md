@@ -1943,3 +1943,70 @@ Notes d'analyse :
      Aucune dégradation CX, mais Rz triplé. A corriger si Rz important pour Trotter.
   4. QAOA 16q p1 : erreur topo_synth "infinite path" sur sous-graphe déconnecté.
      Circuits > 12q nécessitent le sous-graphe complet Nighthawk, pas first-n-nodes.
+
+---
+
+### Exploration — ZX full_reduce / teleport_reduce vs blocs phase-polynomial
+
+**Date :** 2026-04-07
+**Script créé :** `scripts/explore_zx_phase_poly.py` (NOUVEAU)
+**Résultat :** `results/explore_zx_phase_poly.txt`
+
+**Hypothèse testée :**
+full_reduce, en simplifiant agressivement le graphe ZX, produit un circuit
+(via extract_circuit) qui a MOINS de parités dans ses blocs → Gray-Synth a
+moins de travail → moins de CX après synthèse topology-aware.
+
+**Protocole :**
+6 circuits représentatifs (2 ML f80, 2 CT barenco_tof_3/5, 2 QAOA 6q/10q).
+Pour chaque circuit : extraction des blocs phase-polynomial de l'original,
+conversion en graphe ZX PyZX, application de full_reduce et teleport_reduce,
+extraction du circuit réduit, re-extraction des blocs, comparaison.
+
+**Résultats clés :**
+
+| Circuit                     | Parités orig | Parités full_reduce | Delta  | CX orig | CX full_r |
+|-----------------------------|:------------:|:-------------------:|:------:|:-------:|:---------:|
+| ML/mnist_784_f80/0          |       0      |         18          |  N/A*  |    62   |    128    |
+| ML/mnist_784_f80/1000       |       0      |         23          |  N/A*  |    70   |    152    |
+| CT/barenco_tof_3            |      33      |         19          | -42.4% |    24   |     36    |
+| CT/barenco_tof_5            |     101      |         53          | -47.5% |    72   |    101    |
+| QAOA/maxcut_6q_p1           |      23      |         20          | -13.0% |    18   |     43    |
+| QAOA/maxcut_10q_p1          |      48      |         42          | -12.5% |    40   |     95    |
+
+*ML circuits sans fusion n'ont pas de blocs {CX, Rz} dans l'original (SX intercalés).
+
+**Observations :**
+1. **full_reduce réduit les parités de -28.9% en moyenne** (CT: -45%, QAOA: -13%)
+   → VERDICT: **VIABLE** pour un pipeline unifié
+2. **MAIS full_reduce augmente massivement les CX totaux** (+50% CT, +138% QAOA, +106% ML)
+   → extract_circuit introduit beaucoup de H et CX supplémentaires
+3. **Les blocs sont fragmentés** par les H introduites (4→10, 12→25, 7→10, 14→20)
+   → Blocs plus nombreux et plus petits (avg_cx 6.0→2.6 pour CT)
+4. **teleport_reduce est strictement neutre** : 0% delta parités, même CX
+   → Pas d'effet sur les circuits pré-routing (pas de phases à téléporter)
+5. **Non-Clifford phases** : inchangées pour ML/QAOA (toutes variational),
+   réduites de -43% à -52% pour CT (T-gates absorbées dans gadgets)
+6. **Phase gadgets (degree-1)** : créés uniquement par full_reduce (12-26 pour CT, 4-16 pour les autres)
+
+**Analyse :**
+Le paradoxe central : full_reduce réduit les parités mais augmente les CX.
+Cela s'explique par le processus extract_circuit qui reconstruit le circuit
+depuis un graphe ZX fortement simplifié, introduisant des H gates qui :
+- Cassent la structure {CX, Rz} → blocs fragmentés
+- Ajoutent des CX supplémentaires pour implémenter les interactions du graphe
+
+**Conclusion :**
+Le pipeline "full_reduce → extract → phase-poly synth" est **viable en théorie**
+(moins de parités = moins de travail pour Gray-Synth) mais **non viable en pratique**
+tant que extract_circuit produit un circuit avec +50-138% de CX supplémentaires.
+L'approche nécessiterait soit :
+- Un extract_circuit optimisé pour minimiser les H (recherche ouverte en ZX-calculus)
+- Une synthèse phase-polynomial qui opère directement sur le graphe ZX réduit,
+  sans passer par extract_circuit
+- Un post-processing agressif pour re-fusionner les blocs fragmentés
+
+**Recommandation :** Conserver le pipeline actuel (topo_aware sur circuit original).
+Explorer si un "ZX-guided reordering" (réordonner les CX selon le graphe ZX réduit
+sans passer par extract_circuit) pourrait capturer le gain de parités sans le coût
+de la reconstruction.
