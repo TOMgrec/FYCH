@@ -128,6 +128,18 @@ class LinkedList(Generic[T]):
         for elem in self:
             new_list.append(copy.deepcopy(elem))
         return new_list
+    
+    def reverse(self) -> None:
+        """Inverse la liste en place."""
+        prev = None
+        current = self.head
+        self.tail = self.head 
+        while current:
+            next_node = current.next  
+            current.next = prev       
+            prev = current            
+            current = next_node       
+        self.head = prev  
 
     def __repr__(self):
         return self.display()
