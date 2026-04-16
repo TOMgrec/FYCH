@@ -179,11 +179,42 @@ class Transpiler:
         nb_pass: int = 1,
         eval_metric: Callable[[Circuit], float] = METRICS[0]["metric"] # 2 qubit count by default
     ):
+        circuit_cop = Circuit(self.circuit.nbqubits, self.circuit.topo.copy())
+        circuit_cop.ops = self.circuit.ops.copy()
         router = qubit_router(self.circuit, layer_orderer)
         router.init_mapping(qubit_mapper)
         router.rout()
         self.circuit = router.get_circuit()
-        return self
+        new_inmap = self.circuit.out_map
+        if nb_pass <= 1:
+            return self
+        else :
+            print("hi")
+            metric = eval_metric(self.circuit.to_qiskit())
+            no_passe = 0
+            for i in range(1, nb_pass):
+                print("passe :",i)
+                circuit_cop.ops.reverse()
+                circuit_active = Circuit(self.circuit.nbqubits, self.circuit.topo.copy())
+                circuit_active.ops = circuit_cop.ops.copy()
+                circuit_active.in_map = new_inmap
+                router = qubit_router(circuit_active, layer_orderer)
+                router.rout()
+                circ = router.get_circuit()
+                tm = eval_metric(circ.to_qiskit())
+                print("metric :", tm)
+
+                if tm < metric :
+                    metric = tm
+                    no_passe = i
+                    self.circuit = circ
+                new_inmap = circ.out_map
+            print("best_pass", no_passe)
+            return (self, no_passe)
+                
+                    
+
+
     
     def qubit_mapping_routing_hail(self, qubit_mapper: Callable[[Circuit], Mapping], layer_orderer: LayerOrderer | Type[LayerOrderer], depth, long, pw, weight_func: Callable[[int], float] = None, activate_nextk=True):
         try :
@@ -193,9 +224,9 @@ class Transpiler:
             router.set_pw(pw)
             router.set_activate_nextk(activate_nextk)
             router.init_mapping(qubit_mapper)
+            print("ok")
             router.rout()
             self.circuit = router.get_circuit()
-            print("ok")
         except Exception as e:
             print("Error initializing HailQMR:", e)
         return self
