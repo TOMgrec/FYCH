@@ -236,7 +236,7 @@ class NextKQMR(IterQMR):
         if k==0:
             return [], self.end_valuate(iter_parallel)
         w_gates = iter_parallel.get_layer()
-        if w_gates:
+        if not w_gates:
             return [], {"value": 0}
         explored_edges: dict[PathSwapSave, tuple[list[PathSwapSave], dict[str, int]]] = {}
         for w_gate in w_gates:
