@@ -221,7 +221,7 @@ class Transpiler:
                     metric = tm
                     no_passe = i
                     self.circuit = circ
-                new_inmap = circ.out_map
+                new_inmap = circ.out_map.inv()
             print("best_pass", no_passe)
             return (self, no_passe, metrics_history)
                 
