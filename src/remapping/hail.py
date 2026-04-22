@@ -180,6 +180,9 @@ def dist_mapping(circuit: Circuit, start_map: Mapping = None) -> Mapping:
 
     return simulated_annealing(start_map)
 
+def id_mapping(c: Circuit, nm: Mapping):
+    return nm
+
 
 
 
@@ -315,6 +318,7 @@ class HailQMR(IterQMR):
                     return li_cand
                 #layers = iter_parallel.get_all_layers(max_nb_layer=1)
                 #self.nextk.K = len(layers[0])
+                print("nextk")
                 return self.nextk.calc_swaps(iter_parallel)
 
             elif len(li_cand) > 0  and avg > 0:
@@ -500,7 +504,7 @@ def worker_eval( chunk, nb_q, layers, dist_matrix, topo_diameter, weight_func, p
             L = len(layers)
             counter = 0
             i = 0
-            while  counter < 30 and i < L :
+            while  counter < 5000 and i < L :
                 counter += len(layers[i])
                 w = weight_func(i, L, pw)
                 for gate in layers[i]:

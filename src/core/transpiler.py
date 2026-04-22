@@ -26,7 +26,7 @@ from src.core.parallel_circuit import (
 )
 from src.core.pennylane_one_qubit import synthesize_1q_run_via_pennylane
 from src.core.pennylane_two_qubit import synthesize_2q_run_via_pennylane
-from src.remapping.hail import hail_mapping, HailQMR
+from src.remapping.hail import hail_mapping, HailQMR, dist_mapping, id_mapping
 from src.remapping.swap import IterQMR, TimeOrderer
 from src.utils.linked_list import Node
 from src.utils.mapping import Mapping
@@ -177,59 +177,55 @@ class Transpiler:
         qubit_router: Type[IterQMR],
         layer_orderer: LayerOrderer | Type[LayerOrderer],
         nb_pass: int = 1,
-        eval_metric: Callable[[Circuit], float] = METRICS[0]["metric"] # 2 qubit count by default
+        eval_metric: Callable[[Circuit], float] = METRICS[0]["metric"], # 2 qubit count by default
+        activate_dist: bool = False,
+        activate_nextk=False #mettre à true seulement avec hailQMR.
     ):
+        # Compter les interactions à 2 qubits
+        nb_cx = sum(1 for op in self.circuit.ops if len(op.qubits) == 2)
+        if nb_cx == 0:
+            return self, 0, [0]*nb_pass
         circuit_cop = Circuit(self.circuit.nbqubits, self.circuit.topo.copy())
         circuit_cop.ops = self.circuit.ops.copy()
         router = qubit_router(self.circuit, layer_orderer)
+        if activate_nextk and hasattr(router, activate_nextk):
+            router.set_activate_nextk(activate_nextk)
         router.init_mapping(qubit_mapper)
         router.rout()
         self.circuit = router.get_circuit()
         new_inmap = self.circuit.out_map
         if nb_pass <= 1:
-            return self
+            return self, 0, []
         else :
-            print("hi")
             metric = eval_metric(self.circuit.to_qiskit())
+            print("passe :", 0)
+            print("metric :", metric)
             no_passe = 0
+            metrics_history = [metric]
             for i in range(1, nb_pass):
                 print("passe :",i)
                 circuit_cop.ops.reverse()
                 circuit_active = Circuit(self.circuit.nbqubits, self.circuit.topo.copy())
                 circuit_active.ops = circuit_cop.ops.copy()
-                circuit_active.in_map = new_inmap
                 router = qubit_router(circuit_active, layer_orderer)
+                if activate_dist :
+                    router.init_mapping(lambda circ: dist_mapping(circ, new_inmap))
+                else :
+                    router.init_mapping(lambda circ: id_mapping(circ, new_inmap))
                 router.rout()
                 circ = router.get_circuit()
                 tm = eval_metric(circ.to_qiskit())
                 print("metric :", tm)
-
+                metrics_history.append(tm)
                 if tm < metric :
                     metric = tm
                     no_passe = i
                     self.circuit = circ
                 new_inmap = circ.out_map
             print("best_pass", no_passe)
-            return (self, no_passe)
+            return (self, no_passe, metrics_history)
                 
-                    
 
-
-    
-    def qubit_mapping_routing_hail(self, qubit_mapper: Callable[[Circuit], Mapping], layer_orderer: LayerOrderer | Type[LayerOrderer], depth, long, pw, weight_func: Callable[[int], float] = None, activate_nextk=True):
-        try :
-            router = HailQMR(self.circuit, layer_orderer)
-            router.set_depth(depth)
-            router.set_long(long)
-            router.set_pw(pw)
-            router.set_activate_nextk(activate_nextk)
-            router.init_mapping(qubit_mapper)
-            print("ok")
-            router.rout()
-            self.circuit = router.get_circuit()
-        except Exception as e:
-            print("Error initializing HailQMR:", e)
-        return self
 
     def fusion(self):
         identity = {H, X, Y, Z, CX, SWAP}
