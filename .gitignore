@@ -12,11 +12,9 @@ brouillon_bis.py
 CLAUDE.md
 AI.md
 *.log
-__init__.py
 log.txt
 */log.txt
 /resource/QASMBench/small/
-/stats/results/
 /results/*
 resource/circuits
 
@@ -58,7 +56,3 @@ benchmark_zx_log/
 export_pour_rapport
 figures
 latex_rapport
-benchmarks
-
-/stats/results_qasmbench_small/
-/stats/QASMBench_results/

@@ -33,9 +33,86 @@ Instructions à suivre :
 
 ## Structure du projet
 
-- `psc/src/core` : Contient les classes principales du projet (Opération, Porte quantique, Circuit, Topologie, etc.).
-- `psc/src/utils` : Contient des utilitaires pour la manipulation des circuits et des topologies.
-- `psc/tests` : Contient les tests unitaires pour vérifier le bon fonctionnement des différentes parties du code.
+- `src/core` : classes principales (Gate, Op, Circuit, ParallelCircuit, Transpiler, Topology).
+- `src/remapping` : mapping initial (HAIL, dist_mapping) et routing par insertion de SWAP.
+- `src/synthesis` : synthèse phase-polynomiale topology-aware (Gray-Synth + arbres de Steiner).
+- `src/ZX` : passes d'optimisation ZX-calculus (fork de `pyzx.simplify` + fenêtrage).
+- `src/utils` : LinkedList, Mapping, métriques, exceptions.
+- `tests` : suite pytest.
+- `benchmarks` : framework de benchmark et campagnes de mesure.
+
+## Lancer les tests
+
+```bash
+pip install -r requirements.txt
+pytest
+```
+
+Les tests de `tests/test_passes_on_circuits.py` forment une **matrice passe × circuit** :
+chaque test prend la fixture `circuit` et est rejoué sur les 7 circuits de
+`tests/circuits.py`. La sélection se fait avec `-k`, sur les deux axes :
+
+```bash
+pytest -k cx                     # tous les tests, sur le seul circuit "cx"
+pytest -k fusion                 # le test "fusion", sur tous les circuits
+pytest -k "fusion and cx"        # une seule case de la matrice
+pytest tests/test_zx_passes.py   # un module précis
+```
+
+Codes des circuits : `c1`, `c2`, `c3`, `c4`, `cx`, `qmr`, `s1q3` (voir `tests/circuits.py`).
+Pour ajouter un circuit, ajouter une `CircuitCase` à `CIRCUIT_CASES` : il est
+automatiquement pris en compte par tous les tests de la matrice.
+
+> Ceci remplace l'ancien runner maison `tests/run_all.py` (`--tests` / `--circuits`),
+> supprimé : `pytest -k` couvre les deux axes de sélection, avec en plus un vrai
+> rapport d'échec et l'introspection des `assert`.
+
+## Lancer un benchmark
+
+Tout passe par `benchmarks/framework.py` (`BenchmarkSuite`). Une campagne est
+un produit *circuits x methodes*, une methode etant une simple fonction
+`Circuit -> Circuit`.
+
+```bash
+# mapping x routing : 3 placements initiaux x 3 routeurs
+python -m benchmarks.bench_mapping_routing --test          # version courte
+python -m benchmarks.bench_mapping_routing --workers 8
+
+# pipelines de bout en bout, avec Qiskit opt=3 en reference
+python -m benchmarks.bench_pipelines
+python -m benchmarks.bench_pipelines --mode ablation       # apport de chaque module
+python -m benchmarks.bench_pipelines --qasm resource/QASMBench/small
+```
+
+Options communes : `--test` (campagne courte), `--workers N`, `--timeout S`,
+`--verify` (controle topologie + equivalence, cout en `2^n` : reserve aux
+petits circuits).
+
+Sorties dans `results/<nom>_<date>/` :
+
+| Fichier | Contenu |
+|---|---|
+| `raw.csv` | une ligne par (methode, circuit) — metriques avant/apres, temps, statut |
+| `summary.csv` | moyennes par methode et par categorie, avec les deltas en % |
+| `run.json` | metadonnees du run (methodes, nb de circuits, statuts) |
+
+Metriques : portes 2 qubits, portes totales, profondeur, SWAP, et une fidelite
+estimee (`fid`, `fid_deco`) a partir de taux d'erreur IBM typiques.
+
+**Ajouter une campagne** : ~20 lignes suffisent.
+
+```python
+from benchmarks.framework import BenchmarkSuite, random_circuits
+from src.core.transpiler import Transpiler
+
+suite = BenchmarkSuite("ma_campagne")
+suite.add_circuits("8q_lin", random_circuits(n=15, nbqubits=8, ngates=40, seed=1))
+suite.add_method("baseline", lambda c: Transpiler(c).transpile_baseline().get_circuit())
+suite.run(n_workers=4, timeout=120)
+```
+
+Les corpus aleatoires sont **reproductibles** : meme graine, meme corpus.
+Toute campagne doit consigner sa graine — c'est ce qui manquait aux anciens runs.
 
 ## Fonctionnnement de Git
 

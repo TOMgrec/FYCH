@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "psc-transpiler"
+version = "0.1.0"
+description = "Transpileur quantique topology-aware (PSC FYCH)"
+requires-python = ">=3.13"
+dependencies = [
+    "dill",
+    "matplotlib",
+    "networkx",
+    "numpy",
+    "pandas",
+    "pennylane",
+    "pyzx",
+    "qiskit",
+    "qiskit-aer",
+    "rustworkx",
+    "scipy",
+    "seaborn",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["src*"]
+
+# Les decompositions JSON (resource/gateset) sont chargees via un chemin absolu
+# calcule depuis __file__ (voir src/core/gate.py), pas via package data.
