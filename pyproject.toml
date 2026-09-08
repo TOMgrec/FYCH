@@ -5,7 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "psc-transpiler"
 version = "0.1.0"
-description = "Transpileur quantique topology-aware (PSC FYCH)"
+description = "Topology-aware quantum circuit transpiler developed for PSC FYCH"
+readme = "README.md"
+authors = [
+    { name = "Théophile Faure" },
+    { name = "Léo Yomtov" },
+    { name = "Florian Crahès" },
+    { name = "Axel Hovasse" },
+]
 requires-python = ">=3.13"
 dependencies = [
     "dill",

@@ -1,152 +1,155 @@
-# PSC
+# Quantum Algorithm Compilation and Optimization
 
+A research prototype for topology-aware quantum circuit transpilation,
+developed as a six-month *Projet scientifique collectif* (PSC) at École
+polytechnique.
 
-## Configuration du projet
+This project explores how decomposition, local optimization, qubit placement,
+routing, ZX-calculus, and phase-polynomial synthesis can be combined to adapt
+quantum circuits to constrained hardware topologies.
 
-Instructions à suivre :
- 1. Installer l'extension `GitLab Workflow`.
- 2. Créer un environnement virtuel pour Python :
- ```
- python3 -m venv .venv
- source .venv/bin/activate
- ```
- Pour vérifer si ça marche, regarder dans le terminal d'exécution Python si vous avez `(.venv)` avant le début de la ligne de commande.
- 3. Configurer votre `launch.json` comme suit :
- ```json
-{
-    "version": "0.2.0",
-    "configurations": [
-        {
-            "name": "Python Debugger: Module",
-            "type": "debugpy",
-            "request": "launch",
-            "module": "${relativeFileDirname}.${fileBasenameNoExtension}",
-            "console": "integratedTerminal",
-            "cwd": "${workspaceFolder}"
-        }
-    ]
-}
- ```
- 4. Installer les bibliothèques nécessaires (`pip install [bib]`).
- 5. Familiarisez vous avec `push`, `stash` et `pull` OU utiliser l'interface de VSCode.
+> **Project status:** completed in April 2026. This repository is maintained as
+> an academic archive and for reproducibility; it is not intended to be a
+> production-ready transpiler.
 
+## Highlights
 
-## Structure du projet
+- Custom circuit representation with conversion to and from Qiskit
+- Gate decomposition and local simplification passes
+- Initial qubit placement using HAIL or distance-based simulated annealing
+- SWAP-based routing with SimpleQMR, HailQMR, and NextKQMR
+- ZX-calculus optimization passes built on PyZX
+- Topology-aware phase-polynomial synthesis using Gray-Synth and Steiner trees
+- Reproducible benchmark campaigns with a Qiskit level-3 baseline
 
-- `src/core` : classes principales.
-  - `gate.py` — portes decrites par attributs de classe (`NQUBITS`, `MATRIX`,
-    `QISKIT_METHOD`, ...) plutot que par des methodes repetees.
-  - `topology.py` — `Topology(nx.Graph)` : graphe de couplage + donnees derivees
-    (`distances`, `diameter`, `shortest_path`) calculees **a la demande** et mises
-    en cache. `Circuit.__init__` enveloppe la topologie une fois ; tout le code en
-    aval en beneficie sans le savoir.
-  - `operation.py` — `Op` et `OpList` (adossee a une `list`).
-  - `parallel_circuit.py` — vue par fil de qubit ; c'est la seule structure qui
-    utilise encore `LinkedList`, pour son besoin reel de splice O(1).
-- `src/remapping` : mapping initial (HAIL, dist_mapping) et routing par insertion de SWAP.
-- `src/synthesis` : synthèse phase-polynomiale topology-aware (Gray-Synth + arbres de Steiner).
-- `src/ZX` : passes d'optimisation ZX-calculus (fork de `pyzx.simplify` + fenêtrage).
-- `src/utils` : LinkedList, Mapping, métriques, exceptions.
-- `tests` : suite pytest.
-- `benchmarks` : framework de benchmark et campagnes de mesure.
+## Report
 
-## Lancer les tests
+The methodology, algorithms, and experimental results are described in the
+[final project report](report/rapport_final.pdf). The report is available in
+French only.
+
+## Installation
+
+The project requires Python 3.13 or later.
 
 ```bash
-pip install -r requirements.txt
-pytest
+python -m venv .venv
 ```
 
-Les tests de `tests/test_passes_on_circuits.py` forment une **matrice passe × circuit** :
-chaque test prend la fixture `circuit` et est rejoué sur les 7 circuits de
-`tests/circuits.py`. La sélection se fait avec `-k`, sur les deux axes :
+Activate the virtual environment:
 
 ```bash
-pytest -k cx                     # tous les tests, sur le seul circuit "cx"
-pytest -k fusion                 # le test "fusion", sur tous les circuits
-pytest -k "fusion and cx"        # une seule case de la matrice
-pytest tests/test_zx_passes.py   # un module précis
+# Linux and macOS
+source .venv/bin/activate
+
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
 ```
 
-Codes des circuits : `c1`, `c2`, `c3`, `c4`, `cx`, `qmr`, `s1q3` (voir `tests/circuits.py`).
-Pour ajouter un circuit, ajouter une `CircuitCase` à `CIRCUIT_CASES` : il est
-automatiquement pris en compte par tous les tests de la matrice.
-
-> Ceci remplace l'ancien runner maison `tests/run_all.py` (`--tests` / `--circuits`),
-> supprimé : `pytest -k` couvre les deux axes de sélection, avec en plus un vrai
-> rapport d'échec et l'introspection des `assert`.
-
-## Lancer un benchmark
-
-Tout passe par `benchmarks/framework.py` (`BenchmarkSuite`). Une campagne est
-un produit *circuits x methodes*, une methode etant une simple fonction
-`Circuit -> Circuit`.
+Install the project and its development dependencies:
 
 ```bash
-# mapping x routing : 3 placements initiaux x 3 routeurs
-python -m benchmarks.bench_mapping_routing --test          # version courte
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+```
+
+The exact dependency versions used when the project was finalized are recorded
+in `requirements.txt`.
+
+## Quick start
+
+```python
+import networkx as nx
+
+from src.core.circuit import Circuit
+from src.core.gate import CX, H
+from src.core.transpiler import Transpiler
+
+topology = nx.path_graph(3)
+circuit = Circuit(3, topology)
+circuit.add_op(H, 0)
+circuit.add_op(CX, 0, 2)
+
+result = Transpiler(circuit).transpile_baseline().get_circuit()
+print(result.to_qiskit().count_ops())
+```
+
+This example builds a three-qubit circuit and transpiles it for a linear
+topology. The `transpile_mapped`, `transpile_topo_aware`,
+`transpile_combined`, and `transpile_auto` methods expose the other project
+pipelines.
+
+## Tests
+
+Run the complete test suite from the repository root:
+
+```bash
+python -m pytest
+```
+
+The tests in `tests/test_passes_on_circuits.py` are parameterized over seven
+representative circuits. Pytest's `-k` option can select a pass, a circuit, or
+their intersection:
+
+```bash
+python -m pytest -k cx
+python -m pytest -k fusion
+python -m pytest -k "fusion and cx"
+python -m pytest tests/test_zx_passes.py
+```
+
+## Benchmarks
+
+Two main benchmark campaigns are provided:
+
+```bash
+# Compare qubit placement and routing strategies
+python -m benchmarks.bench_mapping_routing --test
 python -m benchmarks.bench_mapping_routing --workers 8
 
-# pipelines de bout en bout, avec Qiskit opt=3 en reference
+# Compare complete pipelines against Qiskit optimization level 3
 python -m benchmarks.bench_pipelines
-python -m benchmarks.bench_pipelines --mode ablation       # apport de chaque module
+python -m benchmarks.bench_pipelines --mode ablation
 python -m benchmarks.bench_pipelines --qasm resource/QASMBench/small
 ```
 
-Options communes : `--test` (campagne courte), `--workers N`, `--timeout S`,
-`--verify` (controle topologie + equivalence, cout en `2^n` : reserve aux
-petits circuits).
+Both commands support `--test`, `--workers N`, `--timeout S`, and
+`--verify`. Verification checks topology compliance and unitary equivalence;
+because its cost grows exponentially, it should only be enabled for small
+circuits.
 
-Sorties dans `results/<nom>_<date>/` :
+Each run writes the following files to
+`results/<campaign>_<timestamp>/`:
 
-| Fichier | Contenu |
-|---|---|
-| `raw.csv` | une ligne par (methode, circuit) — metriques avant/apres, temps, statut |
-| `summary.csv` | moyennes par methode et par categorie, avec les deltas en % |
-| `run.json` | metadonnees du run (methodes, nb de circuits, statuts) |
+| File | Contents |
+| --- | --- |
+| `raw.csv` | Detailed measurements for each method and circuit |
+| `summary.csv` | Aggregated metrics and relative differences by method |
+| `run.json` | Run metadata and execution statuses |
 
-Metriques : portes 2 qubits, portes totales, profondeur, SWAP, et une fidelite
-estimee (`fid`, `fid_deco`) a partir de taux d'erreur IBM typiques.
+The built-in random corpora use fixed seeds. Additional OpenQASM circuits can
+be supplied with `--qasm`; the external corpus used during the project comes
+from [QASMBench](https://github.com/pnnl/QASMBench).
 
-**Ajouter une campagne** : ~20 lignes suffisent.
+## Repository structure
 
-```python
-from benchmarks.framework import BenchmarkSuite, random_circuits
-from src.core.transpiler import Transpiler
-
-suite = BenchmarkSuite("ma_campagne")
-suite.add_circuits("8q_lin", random_circuits(n=15, nbqubits=8, ngates=40, seed=1))
-suite.add_method("baseline", lambda c: Transpiler(c).transpile_baseline().get_circuit())
-suite.run(n_workers=4, timeout=120)
+```text
+src/core/       Circuit representation and transpilation pipelines
+src/remapping/  Initial qubit placement and routing
+src/synthesis/  Topology-aware phase-polynomial synthesis
+src/ZX/         ZX-calculus optimization passes
+src/utils/      Data structures, metrics, and exceptions
+tests/          Automated pytest test suite
+benchmarks/     Benchmark framework and campaigns
+resource/       Topologies, gate sets, and input circuits
+report/         Final project report
 ```
 
-Les corpus aleatoires sont **reproductibles** : meme graine, meme corpus.
-Toute campagne doit consigner sa graine — c'est ce qui manquait aux anciens runs.
+## Project team
 
-## Fonctionnnement de Git
+- Théophile Faure
+- Léo Yomtov
+- Florian Crahès
+- Axel Hovasse
 
-### Commandes Git de base
-- `git pull` : Récupérer les dernières modifications du dépôt distant.
-- `git add .` : Ajouter toutes les modifications locales à l'index pour le prochain commit.
-- `git commit -m "message"` : Enregistrer les modifications ajoutées avec un message descriptif.
-- `git push` : Envoyer les commits locaux vers le dépôt distant.
-- `git status` : Vérifier l'état des fichiers dans le dépôt local.
-- `git log` : Voir l'historique des commits.
-- `git branch` : Lister les branches locales.
-- `git checkout branch_name` : Changer de branche.
-- `git merge branch_name` : Fusionner une branche dans la branche courante.
-
-### Bonnes pratiques
-- Faire des commits fréquents avec des messages clairs.
-- Toujours pull avant de commencer à travailler pour éviter les conflits.
-- Utiliser des branches pour développer de nouvelles fonctionnalités ou corriger des bugs.
-- Résoudre les conflits de fusion dès qu'ils surviennent.
-
-### Dans VSCode
-- Utiliser l'interface intégrée de Git pour gérer les modifications, les commits et les push/pull.
-- Utiliser l'extension `GitLab Workflow` pour une meilleure intégration avec GitLab.
-
-
-### Base de données d'algorithmes quantiques à utiliser
-
-https://github.com/pnnl/QASMBench
+Supervised by Thomas Ayral, with support from Titouan Carette on ZX-calculus.

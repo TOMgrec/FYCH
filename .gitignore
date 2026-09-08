@@ -1,58 +1,60 @@
-.venv/
-**/__pycache__/
-*.pyc
-.DS_Store
-.vscode/
-.idea/
-.env
-env/
-resource/circuits/data_folder
-brouillon.py
-brouillon_bis.py
-CLAUDE.md
-AI.md
-*.log
-log.txt
-*/log.txt
-/resource/QASMBench/small/
-/results/*
-resource/circuits
-
-# Python packaging / build artifacts
-dist/
-build/
-*.egg-info/
-
-# Bytecode variants
-*.pyo
-
-# Test / CI caches
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .coverage
 htmlcov/
+
+# Python packaging
+build/
+dist/
+*.egg-info/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local configuration, credentials, and logs
+.env
+.env.*
+*.log
+*.token
+/ibm_quantum_token.txt
+/qiskit-ibm.json
+
+# Downloaded datasets and corpora
+/resource/QASMBench/small/
+/resource/circuits/data_folder/
+
+# Generated benchmark outputs
+/results/
+/stats/
+/benchmark_results.csv
+/benchmark_summary.csv
+/window_calibration_data.csv
 
 # Jupyter
 .ipynb_checkpoints/
 
-# OS — Windows thumbnails (project runs on Windows)
-Thumbs.db
-
-# Extra env files (.env already covered, add variants)
-*.env
-
-# Benchmark CSV outputs (root-level)
-benchmark_results.csv
-benchmark_summary.csv
-window_calibration_data.csv
-
-# IBM Quantum credentials / tokens
-ibm_quantum_token.txt
-*.token
-qiskit-ibm.json
-base_train_orig_Fashion-MNIST_f95.zip
-small/
-data/
-benchmark_zx_log/
-export_pour_rapport
-figures
-latex_rapport
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.out
+*.run.xml
+*.synctex.gz
+*.toc
