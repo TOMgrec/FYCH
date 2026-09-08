@@ -1,17 +1,41 @@
-"""conftest.py — shared pytest fixtures for the project test suite."""
+"""Fixtures partagees par la suite de tests.
+
+La racine du depot est mise sur `sys.path` par l'option `pythonpath` de
+pytest.ini, pas par un `sys.path.insert` ici : c'est ce qui permet a ce fichier
+de vivre dans tests/ avec les tests qu'il sert.
+"""
 from __future__ import annotations
 
 import random
-import sys
-from pathlib import Path
 
 import networkx as nx
 import pytest
 from qiskit import QuantumCircuit, transpile
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-
 _QISKIT_BASIS = ["cx", "rz", "sx", "x"]
+
+
+# ---------------------------------------------------------------------------
+# Catalogue de circuits — remplace la matrice tests x circuits de run_all.py
+# ---------------------------------------------------------------------------
+
+def _circuit_cases():
+    from tests.circuits import CIRCUIT_CASES
+    return CIRCUIT_CASES
+
+
+@pytest.fixture(params=_circuit_cases(), ids=lambda case: case.code)
+def circuit(request):
+    """Un circuit du catalogue, reconstruit a neuf pour chaque test.
+
+    Tout test prenant `circuit` en argument est automatiquement rejoue sur les
+    7 circuits du catalogue. Selection comme avec l'ancien `--circuits` :
+
+        pytest -k cx              # un circuit, tous les tests
+        pytest -k fusion          # un test, tous les circuits
+        pytest -k "fusion and cx" # une case de la matrice
+    """
+    return request.param.build()
 
 
 def _nighthawk_subgraph(n_qubits: int) -> nx.Graph:

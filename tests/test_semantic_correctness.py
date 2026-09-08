@@ -20,15 +20,11 @@ from __future__ import annotations
 
 import math
 import random
-import sys
-from pathlib import Path
 
 import networkx as nx
 import pytest
 from qiskit import QuantumCircuit, transpile
 from qiskit.quantum_info import Operator
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from src.core.circuit import Circuit
 from src.core.topology import set_nighthawk
