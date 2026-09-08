@@ -29,6 +29,7 @@ from src.remapping.hail import hail_mapping, HailQMR
 from src.remapping.swap import IterQMR, TimeOrderer
 from src.utils.linked_list import Node
 from src.utils.mapping import Mapping
+from src.utils.metrics import count_2
 
 logger = logging.getLogger(__name__)
 
@@ -190,6 +191,98 @@ class Transpiler:
         self.circuit = router.get_circuit()
         return self
 
+
+    def qubit_mapping_routing_multipass(
+        self,
+        qubit_mapper: Callable[[Circuit], Mapping],
+        qubit_router: Type[IterQMR],
+        layer_orderer: LayerOrderer | Type[LayerOrderer],
+        *,
+        nb_pass: int = 3,
+        eval_metric: Callable[..., float] = count_2,
+        refine_mapper: Callable[[Circuit, Mapping], Mapping] | None = None,
+    ) -> "Transpiler":
+        """Mapping + routing avec raffinement aller-retour du placement initial.
+
+        Principe (SABRE bidirectionnel). Router le circuit **a l'envers** ne sert
+        pas a produire un resultat, mais a decouvrir un meilleur placement
+        initial : le placement final d'une passe arriere est un bon point de
+        depart pour la passe avant suivante.
+
+            placement <- qubit_mapper(circuit)
+            repeter nb_pass fois :
+                candidat  <- router(circuit a l'endroit, depuis placement)
+                placement <- router(circuit a l'envers, depuis fin du candidat)
+            garder le meilleur candidat au sens de `eval_metric`
+
+        **Seuls les circuits routes a l'endroit sont candidats.** C'est la
+        difference avec l'ancienne option `nb_pass` de `qubit_mapping_routing`
+        (retiree) : celle-ci mettait les passes arriere en concurrence avec les
+        passes avant et pouvait donc retenir un circuit dont les portes etaient
+        dans l'ordre inverse — non equivalent au circuit d'entree. Inverser
+        l'ordre des portes sans les inverser une a une ne donne ni le circuit,
+        ni son inverse.
+
+        :param nb_pass: nombre de passes avant. `nb_pass=1` equivaut a
+            `qubit_mapping_routing`.
+        :param eval_metric: critere de selection, applique au circuit Qiskit.
+            Par defaut le nombre de portes a 2 qubits.
+        :param refine_mapper: si fourni, raffine le placement entre deux passes
+            (ex. ``lambda c, m: dist_mapping(c, m, rng=random.Random(0))``).
+        :return: ``self`` (chainable). L'historique des metriques est expose
+            dans ``self.multipass_history`` et l'indice de la meilleure passe
+            dans ``self.multipass_best_pass``.
+        """
+        if nb_pass < 1:
+            raise ValueError("nb_pass doit valoir au moins 1")
+
+        self.multipass_history: List[float] = []
+        self.multipass_best_pass: int = 0
+
+        if not any(len(op.qubits) == 2 for op in self.circuit.ops):
+            return self
+
+        source_ops = self.circuit.ops.copy()
+        topo = self.circuit.topo
+        nbqubits = self.circuit.nbqubits
+
+        def _route(ops: OpList, layout: Mapping) -> Circuit:
+            work = Circuit(nbqubits, topo)
+            work.ops = ops.copy()
+            router = qubit_router(work, layer_orderer)
+            router.init_mapping(lambda _circ: layout)
+            router.rout()
+            return router.get_circuit()
+
+        reversed_ops = source_ops.copy()
+        reversed_ops.reverse()
+
+        layout = qubit_mapper(self.circuit)
+        best_circuit: Circuit | None = None
+        best_metric = math.inf
+
+        for i in range(nb_pass):
+            candidate = _route(source_ops, layout)
+            metric = eval_metric(candidate.to_qiskit())
+            self.multipass_history.append(metric)
+            if metric < best_metric:
+                best_metric = metric
+                best_circuit = candidate
+                self.multipass_best_pass = i
+
+            if i + 1 < nb_pass:
+                # Passe arriere : sert uniquement a proposer un placement.
+                backward = _route(reversed_ops, candidate.out_map.inv())
+                layout = backward.out_map.inv()
+                if refine_mapper is not None:
+                    layout = refine_mapper(self.circuit, layout)
+
+        self.circuit = best_circuit
+        logger.info(
+            "multipasse: %d passes, metriques=%s, meilleure=%d",
+            nb_pass, self.multipass_history, self.multipass_best_pass,
+        )
+        return self
 
     def fusion(self):
         identity = {H, X, Y, Z, CX, SWAP}

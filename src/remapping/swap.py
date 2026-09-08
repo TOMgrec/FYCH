@@ -151,14 +151,16 @@ class PathSwapSave:
 
     @staticmethod
     def all_path_swap(topo: nx.Graph, edge: tuple[int, int]) -> list['PathSwapSave']:
-        a,b = edge
-        all = set()
+        """Un PathSwapSave par arete cible atteignable, sans doublon.
+        """
+        a, b = edge
+        by_target: dict[tuple[int, int], PathSwapSave] = {}
         for path in nx.all_shortest_paths(topo, a, b):
             for i in range(len(path) - 1):
-                f,g = path[i],path[i+1]
-                if not (f,g) in all:
-                    all.add(PathSwapSave(topo, edge, (f,g)))
-        return list(all)
+                target = (path[i], path[i + 1])
+                if target not in by_target:
+                    by_target[target] = PathSwapSave(topo, edge, target)
+        return list(by_target.values())
 
 
 

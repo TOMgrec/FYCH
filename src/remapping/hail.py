@@ -203,172 +203,81 @@ def dist_mapping(
 
     return simulated_annealing(start_map)
 
-def id_mapping(c: Circuit, nm: Mapping):
-    return nm
-
-
-
-
-def swaps_to_perm(circuit: Circuit, li: list[tuple[int, int]]):
-    permu = [i for i in range(circuit.nbqubits)]
-    for j in li:
-        permu[j[0]] = j[1]
-        permu[j[1]] = j[0]
-    return permu
-
-
 
 class HailQMR(IterQMR):
-    def __init__(self, circuit, layer_orderer, depth=3, long=3, pw=1, weight_func: Callable[[int], float] = None, k = 3, activate_nextk=True):
+    def __init__(
+        self,
+        circuit,
+        layer_orderer,
+        depth: int = 3,
+        long: int = 3,
+        pw: float = 1,
+        weight_func: Callable[[int, int, float], float] | None = None,
+        k: int = 3,
+        activate_nextk: bool = True,
+    ):
+        """
+        :param depth: nombre de couches examinees pour proposer des SWAP.
+        :param long: longueur maximale d'une sequence de SWAP candidate.
+            Attention, le nombre de sequences testees croit en |aretes|^long.
+        :param pw: exposant de la fonction de poids par defaut.
+        :param weight_func: ponderation des couches, signature ``(i, L, pw)``.
+        :param k: profondeur de recherche du NextKQMR de secours.
+        :param activate_nextk: utiliser NextKQMR quand HAIL ne trouve pas de
+            bon candidat. Le routeur de secours n'est construit que si besoin.
+        """
         super().__init__(circuit, layer_orderer)
-        self.counter = 0
         self.depth = depth
         self.long = long
         self.dist_matrix = dict(nx.all_pairs_shortest_path_length(self.topo))
         self.pw = pw
         self.topo_diameter = nx.diameter(self.topo)
-        if weight_func is None:
-            self.weight_func = default_weight_func
-        else:
-            self.weight_func = weight_func
-        self.nextk = NextKQMR(circuit, layer_orderer)
-        self.nextk.K = k
-        self.nextk.topo = self.topo
+        self.weight_func = weight_func or default_weight_func
         self.activate_nextk = activate_nextk
-
-    def set_long(self, l):
-        self.long = l
-    
-    def set_depth(self, d):
-        self.depth = d
-    
-    def set_pw(self, pw):
-        self.pw = pw
-    
-    def set_activate_nextk(self, b):
-        self.activate_nextk = b
+        if activate_nextk:
+            self.nextk = NextKQMR(circuit, layer_orderer)
+            self.nextk.K = k
+            self.nextk.topo = self.topo
+        else:
+            self.nextk = None
 
     def get_executable2q(self, permu: Mapping) -> list[tuple[int, int]]:
-        layers = self.iter_parallel.get_all_layers()
-        realisables = [True for i in range(self.nbqubits)]
-        li_exe2q = []
-        for e in layers :
-            for g in e :
-                if ((permu[g.qubits[0]], permu[g.qubits[1]]) in self.topo.edges()) and (realisables[permu[g.qubits[0]]]) and (realisables[permu[g.qubits[1]]]) :
-                    li_exe2q.append((permu[g.qubits[0]], permu[g.qubits[1]]))
-                    #print("gate executable : ", g.qubits[0], g.qubits[1], "permute : ", permu[g.qubits[0]], permu[g.qubits[1]])
-                else :
-                    realisables[permu[g.qubits[0]]] = False
-                    realisables[permu[g.qubits[1]]] = False
-        #print("executable 2q gates : ", li_exe2q)
-        return li_exe2q
-    
+        """Portes 2q directement executables sous le placement `permu`."""
+        return get_executable2q_standalone(
+            permu, self.iter_parallel.get_all_layers(), self.dist_matrix, self.nbqubits
+        )
 
-    def get_bests_sw(self):
-        # --- PRÉ-CALCULS (pour la performance) ---
-        raw_edges = self.pre_calc_edges(self.iter_parallel.get_all_layers())
-        layers = self.iter_parallel.get_all_layers()
-        
-        # --- VARIABLES DE SUIVI (Online Algorithm) ---
-        best_avg = 0.0
-        best_heuristic = 0.0
-        final_res = ([], []) # Garde uniquement la meilleure (swap_list, executable_gates)
 
-        # Utilisation du générateur pour ne pas charger les combinaisons en RAM
-        for e in self.swaps_li_gen(raw_edges):
-            nb = len(e)
-            if nb == 0: continue
-
-            # 1. Calcul du Mapping et de l'Exécutabilité
-            permu = Mapping(n=self.nbqubits)
-            for g in e:
-                permu.append_swap(g[0], g[1])
-
-            li_ex = self.get_executable2q(permu)
-            current_avg = len(li_ex) / nb
-
-            # --- LOGIQUE DE SÉLECTION ---
-            # Si le score moyen est inférieur au meilleur, on ignore direct
-            if current_avg < best_avg:
-                continue
-            
-            # Calcul de l'heuristique (uniquement si on a un candidat sérieux)
-            current_h = 0
-            for i, layer in enumerate(layers):
-                weight = self.weight_func(len(layers) - i)  # Poids quadratique décroissant pour les layers plus tôt
-                for gate in layer:
-                    u, v = gate.qubits
-                    # Utilisation du pré-calcul des distances
-                    d = self.dist_matrix[permu[u]][permu[v]]
-                    current_h += weight * (self.topo_diameter + 1 - d)
-
-            # Mise à jour si :
-            # A) Meilleur average trouvé
-            # B) Même average mais meilleure heuristique
-            if current_avg > best_avg:
-                best_avg = current_avg
-                best_heuristic = current_h
-                final_res = (e, li_ex)
-                
-            elif current_avg == best_avg:
-                if current_h > best_heuristic:
-                    best_heuristic = current_h
-                    final_res = (e, li_ex)
-
-        return final_res, best_avg
-
+    # Au-dela de ce score moyen (portes debloquees par SWAP insere), on retient
+    # le candidat de HAIL plutot que de passer la main a NextKQMR. Valeur reglee
+    # empiriquement, jamais re-justifiee depuis.
+    NEXTK_FALLBACK_THRESHOLD = 0.31
 
     def calc_swaps(self, iter_parallel):
-        li_gatex =  self.get_executable2q(Mapping(n = self.nbqubits))
-        if len(li_gatex) > 0 :
-            #print("there is gatex")
-            #print("executable 2q gates : ", li_gatex)
-            return ([], li_gatex)
-        else :
-            li_cand, avg = self.get_bests_sw_parallel(n_workers=8)
-            if self.activate_nextk :
-                if len(li_cand) > 0 and avg > 0.31 :
-                    #print("HAIL found good candidate with average : ", avg, "list : ", li_cand)
-                    return li_cand
-                #layers = iter_parallel.get_all_layers(max_nb_layer=1)
-                #self.nextk.K = len(layers[0])
-                #print("nextk")
-                return self.nextk.calc_swaps(iter_parallel)
+        executable = self.get_executable2q(Mapping(n=self.nbqubits))
+        if executable:
+            return ([], executable)
 
-            elif len(li_cand) > 0  and avg > 0:
-                #print("there is candidate swaps, average : ", avg, "list : ", li_cand)
-                return li_cand
-            else :
-                self.counter += 1
-                layers = iter_parallel.get_all_layers()
-                min_d = self.topo_diameter + 1
-                prov = []
-                for o in layers[0]:
-                    d = self.dist_matrix[o.qubits[0]][o.qubits[1]]
-                    if d < min_d:
-                        min_d = d
-                        prov = [o.qubits[0], o.qubits[1]]
-                path = nx.shortest_path(self.topo, source=prov[0], target=prov[1])
-                best_h = 0
-                k = 0
-                """
-                for i in range(len(path)-1) :
-                    curr_h = 0
-                    permu = Mapping(n=self.nbqubits)
-                    permu.add_swap(path[i], path[i+1])
-                    permu_inv = permu.inv()
-                    for j in range(min(len(layers), 3)):
-                            weight = self.weight_func(j, len(layers))
-                            for gate in layers[j]:
-                                u, v = gate.qubits
-                                d = self.dist_matrix[permu_inv[u]][permu_inv[v]]
-                                curr_h += weight * (self.topo_diameter + 1 - d)
-                    if curr_h > best_h :
-                        best_h = curr_h
-                        k = i"""
-                return ([(path[k], path[k + 1])], [])
-            
-    
+        candidates, avg = self.get_bests_sw_parallel()
+
+        if self.activate_nextk:
+            if candidates and avg > self.NEXTK_FALLBACK_THRESHOLD:
+                return candidates
+            return self.nextk.calc_swaps(iter_parallel)
+
+        if candidates and avg > 0:
+            return candidates
+
+        # Dernier recours : rapprocher la paire 2q la plus proche, d'un cran.
+        layers = iter_parallel.get_all_layers()
+        if not layers or not layers[0]:
+            return ([], [])
+        closest = min(
+            layers[0], key=lambda op: self.dist_matrix[op.qubits[0]][op.qubits[1]]
+        )
+        path = nx.shortest_path(self.topo, *closest.qubits[:2])
+        return ([(path[0], path[1])], [])
+
     def pre_calc_edges(self, layers: list[list[Op]])->list[tuple[int, int]]:
         """Calcule la liste des arêtes impliquées dans les portes 2q du circuit sur les depth premières layers"""
         edges = []
@@ -381,7 +290,6 @@ class HailQMR(IterQMR):
                         edges.append((op.qubits[1], e))
         return edges
     
-#TODO: rendre swaps_li modulable pour fine-tuning (longueur des listes de swaps, etc). Aussi, éviter les doublons.
     def swaps_li_gen(self, edges: list[tuple[int, int]]):
         """
         Générateur modulable de séquences de swaps.
@@ -404,7 +312,7 @@ class HailQMR(IterQMR):
                 yield list(seq)
 
 
-    def get_bests_sw_parallel(self, max_long: int = 5, n_workers: int = None):
+    def get_bests_sw_parallel(self, n_workers: int | None = None):
         """
         Version parallélisée avec factorisation préalable des données lourdes.
 
@@ -493,60 +401,65 @@ class HailQMR(IterQMR):
         return final_res, best_overall_avg
 
 def worker_eval( chunk, nb_q, layers, dist_matrix, topo_diameter, weight_func, pw):
-        """
-        Fonction exécutée par chaque cœur CPU sur un bloc de séquences.
-        """
-        best_local_avg = 0.0
-        best_local_h = 0.0
-        best_local_res = None
+    """
+    Fonction exécutée par chaque cœur CPU sur un bloc de séquences.
+    """
+    best_local_avg = 0.0
+    best_local_h = 0.0
+    best_local_res = None
 
-        for e in chunk:
-            # --- (Le même code de calcul que précédemment) ---
-            permu = Mapping(n=nb_q)
-            for g in e:
-                permu.append_swap(g[0], g[1])
+    for e in chunk:
+        # --- (Le même code de calcul que précédemment) ---
+        permu = Mapping(n=nb_q)
+        for g in e:
+            permu.append_swap(g[0], g[1])
+        
+        
+        li_ex = get_executable2q_standalone(permu, layers, dist_matrix, nb_q) # Fonction pure/statique
+        
+        avg = len(li_ex) / len(e)
+        
+        if avg < best_local_avg: continue
+        
+        # Calcul heuristique
+        h = 0
+        L = len(layers)
+        counter = 0
+        i = 0
+        while  counter < 31 and i < L :
+            counter += len(layers[i])
+            w = weight_func(i, L, pw)
+            for gate in layers[i]:
+                u, v = gate.qubits
+                d = dist_matrix[permu[u]][permu[v]]
+                h += w * (topo_diameter + 1 - d)
+            i += 1
+        
+        if avg > best_local_avg or (avg == best_local_avg and h > best_local_h):
+            best_local_avg = avg
+            best_local_h = h
+            best_local_res = (e, li_ex)
             
-            
-            li_ex = get_executable2q_standalone(permu, layers, dist_matrix, nb_q) # Fonction pure/statique
-            
-            avg = len(li_ex) / len(e)
-            
-            if avg < best_local_avg: continue
-            
-            # Calcul heuristique
-            h = 0
-            L = len(layers)
-            counter = 0
-            i = 0
-            while  counter < 31 and i < L :
-                counter += len(layers[i])
-                w = weight_func(i, L, pw)
-                for gate in layers[i]:
-                    u, v = gate.qubits
-                    d = dist_matrix[permu[u]][permu[v]]
-                    h += w * (topo_diameter + 1 - d)
-                i += 1
-            
-            if avg > best_local_avg or (avg == best_local_avg and h > best_local_h):
-                best_local_avg = avg
-                best_local_h = h
-                best_local_res = (e, li_ex)
-                
-        return best_local_res, best_local_avg, best_local_h
-
-
-def get_executable2q_standalone(permu: Mapping, layers: list, dist_matrix, nb_q) -> list[tuple[int, int]]:
-            realisables = [True for i in range(nb_q)]
-            li_exe2q = []
-            for e in layers :
-                for g in e :
-                    if (dist_matrix[permu[g.qubits[0]]][permu[g.qubits[1]]] <= 1) and (realisables[permu[g.qubits[0]]]) and (realisables[permu[g.qubits[1]]]) :
-                        li_exe2q.append((permu[g.qubits[0]], permu[g.qubits[1]]))
-                        #print("gate executable : ", g.qubits[0], g.qubits[1], "permute : ", permu[g.qubits[0]], permu[g.qubits[1]])
-                    else :
-                        realisables[permu[g.qubits[0]]] = False
-                        realisables[permu[g.qubits[1]]] = False
-            #print("executable 2q gates : ", li_exe2q)
-            return li_exe2q
+    return best_local_res, best_local_avg, best_local_h
 
 
+def get_executable2q_standalone(
+    permu: Mapping, layers: list, dist_matrix, nb_q: int
+) -> list[tuple[int, int]]:
+    """Portes 2q executables telles quelles sous le placement `permu`.
+
+    Une porte est retenue si ses deux qubits sont adjacents apres placement et
+    qu'aucune porte anterieure ne les a deja bloques. Fonction libre (et non
+    methode) pour rester picklable : elle est appelee dans les workers.
+    """
+    available = [True] * nb_q
+    executable = []
+    for layer in layers:
+        for gate in layer:
+            a, b = permu[gate.qubits[0]], permu[gate.qubits[1]]
+            if dist_matrix[a][b] <= 1 and available[a] and available[b]:
+                executable.append((a, b))
+            else:
+                available[a] = False
+                available[b] = False
+    return executable
