@@ -29,15 +29,16 @@ from networkx.algorithms.isomorphism import GraphMatcher
 from src.core.parallel_circuit import IterParallel, NaifLayerOrderer, ParallelCircuit
 from src.core.circuit import Circuit, Op
 from src.utils.mapping import Mapping
-from src.remapping.swap import IterQMR, TimeOrderer, NextKQMR
+from src.remapping.swap import IterQMR, NextKQMR
 
-from itertools import permutations
 import itertools
-from src.utils.error import GateError
 from concurrent.futures import ProcessPoolExecutor
 
+import logging
 import time, random, math
 from dataclasses import dataclass
+
+logger = logging.getLogger(__name__)
 
 def default_weight_func(i, L, pw=1):
     """Fonction de poids par défaut : décroissante quadratique"""
@@ -98,9 +99,25 @@ class DistWeightData:
 
 
 
-def dist_mapping(circuit: Circuit, start_map: Mapping = None) -> Mapping:
+def dist_mapping(
+    circuit: Circuit,
+    start_map: Mapping = None,
+    *,
+    rng: random.Random | None = None,
+    timeout: float = 30.0,
+) -> Mapping:
+    """Mapping initial par recuit simule sur le graphe d'interaction.
+
+    :param rng: source d'alea. Passer ``random.Random(seed)`` pour un resultat
+        reproductible ; par defaut une instance dediee est creee (l'etat global
+        du module ``random`` n'est jamais touche).
+    :param timeout: garde-fou en secondes. S'il se declenche, le resultat depend
+        de la charge machine : un WARNING est emis pour le signaler.
+    """
     if start_map is None:
         start_map = Mapping(n=circuit.nbqubits)
+    if rng is None:
+        rng = random.Random()
 
     topo_distances = dict(nx.all_pairs_shortest_path_length(circuit.topo))
 
@@ -147,7 +164,7 @@ def dist_mapping(circuit: Circuit, start_map: Mapping = None) -> Mapping:
 
         return delta
 
-    def simulated_annealing(mapping: Mapping, temp_init=100.0, cooling_rate=0.995, timeout=30):
+    def simulated_annealing(mapping: Mapping, temp_init=100.0, cooling_rate=0.995):
         start_time = time.time()
         current_mapping = mapping.copy()
         current_cost = 0
@@ -156,16 +173,22 @@ def dist_mapping(circuit: Circuit, start_map: Mapping = None) -> Mapping:
         best_cost = current_cost
 
         T = temp_init
-        nodes = list(interaction_graph.nodes)
+        nodes = sorted(interaction_graph.nodes)  # ordre stable -> tirage reproductible
 
-        while T > 0.01 and (time.time() - start_time < timeout):
+        while T > 0.01:
+            if time.time() - start_time >= timeout:
+                logger.warning(
+                    "dist_mapping: timeout de %.1fs atteint (T=%.3f) — "
+                    "ce resultat n'est PAS reproductible.", timeout, T,
+                )
+                break
             # Choisir deux qubits au hasard pour un swap
-            u, v = random.sample(nodes, 2)
+            u, v = rng.sample(nodes, 2)
 
             delta = calculate_swap_delta(current_mapping, u, v)
 
             # Acceptation si delta < 0 OU avec une probabilité dépendante de T
-            if delta < 0 or random.random() < math.exp(-delta / T):
+            if delta < 0 or rng.random() < math.exp(-delta / T):
                 current_mapping.prepend_swap(u, v)
                 current_cost += delta
 
@@ -185,15 +208,6 @@ def id_mapping(c: Circuit, nm: Mapping):
 
 
 
-
-def verify_hail(circuit: Circuit):
-    try:
-        mapping = hail_mapping(circuit)
-    except GateError as e:
-        print(e.args[0])
-        print("Ignore : porte à 3 qubits")
-        return True
-    return mapping._is_valid()
 
 def swaps_to_perm(circuit: Circuit, li: list[tuple[int, int]]):
     permu = [i for i in range(circuit.nbqubits)]
@@ -223,7 +237,7 @@ class HailQMR(IterQMR):
         self.activate_nextk = activate_nextk
 
     def set_long(self, l):
-        self.long = license
+        self.long = l
     
     def set_depth(self, d):
         self.depth = d

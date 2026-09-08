@@ -1,4 +1,3 @@
-import copy
 import logging
 import math
 from typing import Callable, List, Type
@@ -26,11 +25,10 @@ from src.core.parallel_circuit import (
 )
 from src.core.pennylane_one_qubit import synthesize_1q_run_via_pennylane
 from src.core.pennylane_two_qubit import synthesize_2q_run_via_pennylane
-from src.remapping.hail import hail_mapping, HailQMR, dist_mapping, id_mapping
+from src.remapping.hail import hail_mapping, HailQMR
 from src.remapping.swap import IterQMR, TimeOrderer
 from src.utils.linked_list import Node
 from src.utils.mapping import Mapping
-from src.utils.metrics import METRICS
 
 logger = logging.getLogger(__name__)
 
@@ -104,7 +102,8 @@ class Transpiler:
     def __init__(self, circuit: Circuit):
         # Copie itérative du circuit pour éviter les dépassements de récursion
         # sur de très longues OpList (QASMBench, etc.).
-        self.circuit = Circuit(circuit.nbqubits, circuit.topo.copy())
+        topo = circuit.topo.copy() if circuit.topo is not None else None
+        self.circuit = Circuit(circuit.nbqubits, topo)
         self.circuit.ops = circuit.ops.copy()
         self.circuit.in_map = circuit.in_map.copy()
         self.circuit.out_map = circuit.out_map.copy()
@@ -176,55 +175,20 @@ class Transpiler:
         qubit_mapper: Callable[[Circuit], Mapping],
         qubit_router: Type[IterQMR],
         layer_orderer: LayerOrderer | Type[LayerOrderer],
-        nb_pass: int = 1,
-        eval_metric: Callable[[Circuit], float] = METRICS[0]["metric"], # 2 qubit count by default
-        activate_dist: bool = False,
-        activate_nextk=False #mettre à true seulement avec hailQMR.
-    ):
-        # Compter les interactions à 2 qubits
-        nb_cx = sum(1 for op in self.circuit.ops if len(op.qubits) == 2)
-        if nb_cx == 0:
-            return self, 0, [0]*nb_pass
-        circuit_cop = Circuit(self.circuit.nbqubits, self.circuit.topo.copy())
-        circuit_cop.ops = self.circuit.ops.copy()
+    ) -> "Transpiler":
+        """Mappe les qubits logiques puis insere les SWAP de routing.
+
+        Retourne ``self`` pour rester chainable comme les autres etapes.
+        """
+        # Sans porte a 2 qubits, il n'y a rien a router.
+        if not any(len(op.qubits) == 2 for op in self.circuit.ops):
+            return self
+
         router = qubit_router(self.circuit, layer_orderer)
-        if activate_nextk and hasattr(router, activate_nextk):
-            router.set_activate_nextk(activate_nextk)
         router.init_mapping(qubit_mapper)
         router.rout()
         self.circuit = router.get_circuit()
-        new_inmap = self.circuit.out_map
-        if nb_pass <= 1:
-            return self, 0, []
-        else :
-            metric = eval_metric(self.circuit.to_qiskit())
-            print("passe :", 0)
-            print("metric :", metric)
-            no_passe = 0
-            metrics_history = [metric]
-            for i in range(1, nb_pass):
-                print("passe :",i)
-                circuit_cop.ops.reverse()
-                circuit_active = Circuit(self.circuit.nbqubits, self.circuit.topo.copy())
-                circuit_active.ops = circuit_cop.ops.copy()
-                router = qubit_router(circuit_active, layer_orderer)
-                if activate_dist :
-                    router.init_mapping(lambda circ: dist_mapping(circ, new_inmap))
-                else :
-                    router.init_mapping(lambda circ: id_mapping(circ, new_inmap))
-                router.rout()
-                circ = router.get_circuit()
-                tm = eval_metric(circ.to_qiskit())
-                print("metric :", tm)
-                metrics_history.append(tm)
-                if tm < metric :
-                    metric = tm
-                    no_passe = i
-                    self.circuit = circ
-                new_inmap = circ.out_map.inv()
-            print("best_pass", no_passe)
-            return (self, no_passe, metrics_history)
-                
+        return self
 
 
     def fusion(self):
@@ -252,10 +216,13 @@ class Transpiler:
             ):
                 next_node = current.next.next
 
+                ops = self.circuit.ops
                 if prev is None:
-                    self.circuit.ops.head = next_node
+                    ops.pop_front()
+                    ops.pop_front()
                 else:
-                    prev.next = next_node
+                    ops.delete_next(prev)
+                    ops.delete_next(prev)
 
                 current = next_node
             else:

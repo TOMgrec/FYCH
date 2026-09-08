@@ -515,29 +515,45 @@ def _qc_fingerprint(qc: QuantumCircuit) -> str:
 # ---------------------------------------------------------------------------
 
 
-def _verify_equivalent(qc1: QuantumCircuit, qc2: QuantumCircuit, *, max_safe_qubits: int = 5) -> bool:
+def _verify_equivalent(
+    qc1: QuantumCircuit, qc2: QuantumCircuit, *, max_safe_qubits: int = 5
+) -> Optional[bool]:
     """A7: Non-blocking equivalence check via PyZX tensor comparison.
 
-    Returns True if the circuits appear equivalent (or if the check cannot be
-    performed — e.g. qubit count is too high or conversion fails).  Never raises.
+    Tri-etat, volontairement :
+
+    - ``True``  : equivalence verifiee.
+    - ``False`` : non-equivalence prouvee.
+    - ``None``  : **non verifiable** (trop de qubits pour la comparaison
+      tensorielle, ou conversion QASM impossible).
+
+    Auparavant cette fonction renvoyait ``True`` dans le cas non verifiable
+    ("fail open"). Comme ``max_safe_qubits`` vaut 5 et que la quasi-totalite des
+    circuits de benchmark depasse ce seuil, le garde-fou etait inactif tout en
+    produisant des logs rassurants. Renvoyer ``None`` force l'appelant a
+    distinguer "verifie OK" de "pas verifie". Ne leve jamais.
     """
     try:
         from qiskit.qasm2 import dumps as qasm2_dumps
         g1 = zx.Circuit.from_qasm(qasm2_dumps(qc1)).to_graph()
         g2 = zx.Circuit.from_qasm(qasm2_dumps(qc2)).to_graph()
     except Exception as e:
-        logger.debug("_verify_equivalent: QASM conversion failed: %s", e)
-        return True  # cannot verify, assume ok
+        logger.warning("_verify_equivalent: conversion QASM impossible (%s) — NON VERIFIE", e)
+        return None
 
     num_qubits = max(g1.qubit_count(), g2.qubit_count())
     if num_qubits > max_safe_qubits:
-        return True  # too large for tensor comparison
+        logger.warning(
+            "_verify_equivalent: %d qubits > max_safe_qubits=%d — NON VERIFIE",
+            num_qubits, max_safe_qubits,
+        )
+        return None
 
     try:
-        return zx.compare_tensors(g1, g2, preserve_scalar=False)
+        return bool(zx.compare_tensors(g1, g2, preserve_scalar=False))
     except Exception as e:
-        logger.debug("_verify_equivalent: compare_tensors failed: %s", e)
-        return True
+        logger.warning("_verify_equivalent: compare_tensors a echoue (%s) — NON VERIFIE", e)
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -556,6 +572,10 @@ class PassRecord:
     time_s: float
     windows_tried: int = 0
     windows_accepted: int = 0
+    # Garde-fou d'equivalence (renseigne uniquement si verify=True)
+    verify_ok: int = 0
+    verify_failed: int = 0
+    verify_unverifiable: int = 0
 
     @property
     def gate_reduction(self) -> int:
@@ -586,6 +606,12 @@ class CompilationReport:
                 f"win {r.windows_accepted}/{r.windows_tried} accepted, "
                 f"{r.time_s:.3f}s"
             )
+            if r.verify_ok or r.verify_failed or r.verify_unverifiable:
+                lines.append(
+                    f"  {'':<24} equivalence: {r.verify_ok} verifiees, "
+                    f"{r.verify_failed} NON equivalentes, "
+                    f"{r.verify_unverifiable} non verifiables"
+                )
         total_before = self.passes[0].gates_before if self.passes else 0
         total_after = self.passes[-1].gates_after if self.passes else 0
         lines.append(f"  {'TOTAL':<24} {total_before:>5}→{total_after:<5} ({total_after - total_before:+d})")
@@ -602,6 +628,9 @@ class CompilationReport:
                     "two_q_after": r.two_q_after,
                     "windows_tried": r.windows_tried,
                     "windows_accepted": r.windows_accepted,
+                    "verify_ok": r.verify_ok,
+                    "verify_failed": r.verify_failed,
+                    "verify_unverifiable": r.verify_unverifiable,
                     "time_s": r.time_s,
                 }
                 for r in self.passes
@@ -810,6 +839,11 @@ class ZXGlobalPassBase:
         current = qc.copy()
         # A7: max_safe_qubits for debug verify
         _verify_max_q = max(self.pre_config.max_safe_qubits, self.post_config.max_safe_qubits)
+        # Comptabilite du garde-fou d'equivalence : on doit pouvoir dire
+        # "X blocs verifies, Y non verifiables" et non pas seulement "pas d'alerte".
+        n_verify_ok = 0
+        n_verify_failed = 0
+        n_verify_unverifiable = 0
 
         for _ in range(config.max_rounds):
             windows = select_best_windows(current, config)
@@ -847,13 +881,19 @@ class ZXGlobalPassBase:
 
                 # A7: debug verify — non-blocking equivalence warning
                 if self.verify and improved:
-                    if not _verify_equivalent(sub_qc, opt_sub, max_safe_qubits=_verify_max_q):
+                    verdict = _verify_equivalent(sub_qc, opt_sub, max_safe_qubits=_verify_max_q)
+                    if verdict is False:
+                        n_verify_failed += 1
                         logger.warning(
-                            "[ZX verify] Window %d-%d: optimized result may NOT be equivalent! "
+                            "[ZX verify] Window %d-%d: optimized result is NOT equivalent! "
                             "%d gates → %d gates.",
                             window.start, window.end,
                             len(sub_qc.data), len(opt_sub.data),
                         )
+                    elif verdict is None:
+                        n_verify_unverifiable += 1
+                    else:
+                        n_verify_ok += 1
 
                 if improved:
                     replacements[window.start] = (window.end, opt_sub, qubits)
@@ -870,6 +910,9 @@ class ZXGlobalPassBase:
                 self._stats_collector["windows_accepted"] = (
                     self._stats_collector.get("windows_accepted", 0) + round_accepted
                 )
+                self._stats_collector["verify_ok"] = n_verify_ok
+                self._stats_collector["verify_failed"] = n_verify_failed
+                self._stats_collector["verify_unverifiable"] = n_verify_unverifiable
 
             if not changed:
                 break
@@ -920,6 +963,9 @@ class ZXGlobalPassBase:
             time_s=elapsed,
             windows_tried=collector.get("windows_tried", 0),
             windows_accepted=collector.get("windows_accepted", 0),
+            verify_ok=collector.get("verify_ok", 0),
+            verify_failed=collector.get("verify_failed", 0),
+            verify_unverifiable=collector.get("verify_unverifiable", 0),
         )
         return qiskit_to_project_circuit(out_qc, circuit), record
 

@@ -827,7 +827,7 @@ def topo_synth_pass(
 
         try:
             synth_gates = pp.synthesize(coupling_graph)
-        except Exception as e:
+        except SynthesisError as e:
             logger.warning("Synthesis failed for block: %s — keeping original", e)
             new_ops.extend(gate_list)
             has_residual = True
@@ -856,8 +856,8 @@ def topo_synth_pass(
                         has_residual = True
 
     new_circuit = Circuit(circuit.nbqubits, circuit.topo)
-    new_circuit.in_map = circuit.in_map
-    new_circuit.out_map = circuit.out_map
+    new_circuit.in_map = circuit.in_map.copy()
+    new_circuit.out_map = circuit.out_map.copy()
     oplist = OpList(circuit.nbqubits)
     for op in new_ops:
         oplist.append(op)

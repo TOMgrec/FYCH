@@ -53,10 +53,9 @@ class Circuit:
         measured_qubits: set[int] = set()
 
         for inst in data:
-            op = getattr(inst, "operation", inst[0])
-            ngate = str(getattr(op, "name", "")).lower()
-            qargs = list(getattr(inst, "qubits", inst[1]))
-            qubits = [int(circuit.find_bit(q).index) for q in qargs]
+            op = inst.operation
+            ngate = str(op.name).lower()
+            qubits = [int(circuit.find_bit(q).index) for q in inst.qubits]
             
             if ngate == "measure":
                 measured_qubits.update(qubits)

@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from pathlib import Path
 from src.utils.linked_list import LinkedList
 import qiskit as qk
 import json
@@ -8,10 +9,14 @@ import numpy as np
 CLIFFORD_T_GATESET = ["H", "S", "Sdg", "T", "Tdg", "CX"]
 IBM_GATESET = ["RZ", "SX", "CX"]
 
-with open("resource/gateset/clifford_t.json") as f:
+# Chemin absolu depuis ce fichier : le projet doit rester importable
+# quel que soit le repertoire de travail courant.
+GATESET_DIR = Path(__file__).resolve().parents[2] / "resource" / "gateset"
+
+with open(GATESET_DIR / "clifford_t.json") as f:
     CLIFFORD_T_JSON = json.load(f)
 
-with open("resource/gateset/ibm.json") as f:
+with open(GATESET_DIR / "ibm.json") as f:
     IBM_JSON = json.load(f)
 
 
@@ -250,7 +255,10 @@ class SX(Gate):
         return(self.NAME)
 
     def is_clifford(self):
-        return False
+        # sqrt(X) est bien une porte de Clifford (elle normalise le groupe de Pauli :
+        # SX X SX+ = X, SX Z SX+ = -Y). Elle appartient a IBM_GATESET, donc tout
+        # comptage de non-Clifford sur un circuit transpile IBM en depend.
+        return True
 
     def is_pauli(self):
         return False

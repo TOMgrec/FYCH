@@ -2,18 +2,24 @@
 #        and optimization using the ZX-calculus
 # Copyright (C) 2018 - Aleks Kissinger and John van de Wetering
 #
-# Modifications (project FYCH_Léo):
-# - Accepts an `AnnotatedZX` wrapper (see src/ZX/zx_and_data_v2.py) in simplification passes
-# - Keeps vertex annotations consistent across rewrites (spider/pivot/lcomp mainly)
+# Fork projet FYCH.
 
-"""ZX-diagram simplification strategies (PyZX fork).
+"""ZX-diagram simplification strategies (fork de PyZX).
 
-This module is largely based on `pyzx.simplify`, with small adaptations so that
-it can operate on either:
-- a raw `pyzx.graph.base.BaseGraph`, or
-- an `AnnotatedZX` wrapper carrying a `.g` graph + `.store` annotation payloads.
+Base sur `pyzx.simplify`, avec en plus `adaptive_reduce` /
+`iterative_full_reduce` et `ZXSimplifyConfig`. L'API publique reflete celle de
+`pyzx.simplify` et opere sur un `pyzx.graph.base.BaseGraph`.
 
-The public API mirrors PyZX's simplify module.
+STATUT DU SUPPORT `AnnotatedZX` (decide, ne pas re-introduire a l'aveugle)
+-------------------------------------------------------------------------
+Ce fork a longtemps porte un second chemin d'execution pour un wrapper
+`AnnotatedZX` defini dans `src/ZX/zx_and_data_v2.py`. Ce fichier a ete ajoute
+en 325670e ("ZX v2", 2026-01-16) puis **supprime volontairement** en 6fc497e
+("nettoyage du zx", 2026-03-26). Le chemin annote etait donc mort depuis :
+son garde `_is_annotatedzx()` ne pouvait plus jamais etre vrai, mais ~120
+lignes de bookkeeping d'annotations restaient dans `simp()` et `to_graph_like()`.
+Elles ont ete retirees. Pour re-introduire le support, il faut restaurer
+`zx_and_data_v2.py` **et** ce bookkeeping (voir 6fc497e^).
 """
 
 from __future__ import annotations
@@ -92,39 +98,6 @@ class ZXSimplifyConfig:
 
 DEFAULT_SIMPLIFY_CONFIG = ZXSimplifyConfig()
 
-# ---- detection AnnotatedZX sans import cyclique
-def _is_annotatedzx(obj: Any) -> bool:
-    return hasattr(obj, "g") and hasattr(obj, "store") and hasattr(obj, "get_ann") and hasattr(obj, "set_ann")
-
-def _ax_graph(g: Union[BaseGraph[VT,ET], Any]) -> BaseGraph[VT,ET]:
-    return cast(BaseGraph[VT,ET], g.g if _is_annotatedzx(g) else g)
-
-def _cleanup_removed_annotations(ax: Any, rem_verts: List[int], *, delete_payload: bool = False) -> None:
-    # IMPORTANT: delete_payload=False par défaut (car ann_id peut être partagé après move)
-    for v in rem_verts:
-        try:
-            aid = ax._ann_id(v)
-        except Exception:
-            aid = None
-        if aid is not None:
-            # detach from vertex
-            ax._set_ann_id(v, None)
-            if delete_payload:
-                ax.store.pop(aid, None)
-
-def _apply_spider_fuse_annotation_policy(ax: Any, keep: int, removed: int) -> None:
-    """
-    Politique par défaut: si removed a une annotation et keep n'en a pas -> move.
-    Si les deux ont une annotation -> on garde celle de keep (ou tu peux appeler ton hook).
-    """
-    ak = ax.get_ann(keep, None)
-    ar = ax.get_ann(removed, None)
-
-    if ak is None and ar is not None:
-        ax.move_annotation(removed, keep)
-    # sinon: keep wins (ne rien faire)
-    ax._set_ann_id(removed, None)
-
 
 class Stats(object):
     def __init__(self) -> None:
@@ -145,7 +118,7 @@ class Stats(object):
 
 
 def simp(
-    g: Union[BaseGraph[VT,ET], Any],   # <-- MODIF: accepte AnnotatedZX
+    g: BaseGraph[VT,ET],
     name: str,
     match: Callable[..., List[MatchObject]],
     rewrite: Callable[[BaseGraph[VT,ET],List[MatchObject]],RewriteOutputType[VT,ET]],
@@ -153,14 +126,9 @@ def simp(
     matchf:Optional[Union[Callable[[ET],bool], Callable[[VT],bool]]]=None,
     quiet:bool=True,
     stats:Optional[Stats]=None,
-    *,
-    # options annotation
-    delete_removed_payload: bool = False,
-    relabel_spiders_with_qubit_after: bool = False,
 ) -> int:
 
-    ax = g if _is_annotatedzx(g) else None
-    gx = _ax_graph(g)   # BaseGraph effectif
+    gx = g
 
     auto_simp_value = gx.get_auto_simplify()
     if auto_simplify_parallel_edges:
@@ -183,38 +151,6 @@ def simp(
 
             # ---- rewrite plan
             etab, rem_verts, rem_edges, check_isolated_vertices = rewrite(gx, m)
-            if ax is not None and name in ("pivot_simp", "lcomp_simp"):
-                rem_set = set(rem_verts)
-                for v in rem_verts:
-                    target = _choose_transfer_target(gx, v, rem_set)
-                    try:
-                        ax._call_removed_hook(name, v, target, m)
-                    except Exception:
-                        pass
-            # ---- IMPORTANT: update annotations BEFORE removing vertices
-            if ax is not None:
-                if name == "spider_simp":
-                    # inférer keep/removed à partir de rem_verts et des matches
-                    rem_set = set(rem_verts)
-                    for (v1, v2) in m:
-                        r1 = v1 in rem_set
-                        r2 = v2 in rem_set
-                        if r1 ^ r2:
-                            removed = v1 if r1 else v2
-                            keep = v2 if r1 else v1
-
-                            # 1) ton hook si tu l’as branché dans AnnotatedZX
-                            try:
-                                ax._call_spider_hook(keep, removed, (v1, v2))
-                            except Exception:
-                                pass
-
-                            # 2) politique par défaut (si ton hook ne fait rien)
-                            _apply_spider_fuse_annotation_policy(ax, keep, removed)
-
-                else:
-                    # autres règles: au minimum détacher les ann_id des sommets supprimés
-                    _cleanup_removed_annotations(ax, rem_verts, delete_payload=delete_removed_payload)
 
             # ---- apply actual graph edits
             gx.add_edge_table(etab)
@@ -232,22 +168,13 @@ def simp(
     if auto_simplify_parallel_edges:
         gx.set_auto_simplify(auto_simp_value)
 
-    # Optionnel: après certaines passes qui créent des sommets,
-    # re-étiqueter les spiders par leur qubit actuel
-    if ax is not None and relabel_spiders_with_qubit_after:
-        try:
-            ax.annotate_spiders_with_qubit(overwrite=False)
-        except Exception:
-            pass
-
     return i
 
 def spider_simp(g: Union[BaseGraph[VT,ET], Any], matchf=None, quiet:bool=True, stats:Optional[Stats]=None) -> int:
     return simp(g, 'spider_simp', match_spider_parallel, spider, matchf=matchf, quiet=quiet, stats=stats)
 
 def id_simp(g: Union[BaseGraph[VT,ET], Any], matchf=None, quiet:bool=True, stats:Optional[Stats]=None) -> int:
-    return simp(g, 'id_simp', match_ids_parallel, remove_ids, matchf=matchf, quiet=quiet, stats=stats,
-                delete_removed_payload=False)
+    return simp(g, 'id_simp', match_ids_parallel, remove_ids, matchf=matchf, quiet=quiet, stats=stats)
 
 
 def pivot_simp(g: Union[BaseGraph[VT,ET], Any], matchf:Optional[Callable[[ET],bool]]=None, quiet:bool=True, stats:Optional[Stats]=None) -> int:
@@ -759,9 +686,9 @@ def tcount(g: Union[BaseGraph[VT,ET], Circuit]) -> int:
             count += 1
     return count
 
-# fix P6: legacy iterator functions (simp_iter, pivot_iter, clifford_iter, etc.)
-# moved to src/ZX/_legacy.py — they were unmaintained and did not support
-# AnnotatedZX.  Import from there if needed for debugging/visualization.
+# fix P6: les iterateurs historiques (simp_iter, pivot_iter, clifford_iter, ...)
+# ont ete SUPPRIMES, pas deplaces : `src/ZX/_legacy.py` n'existe pas et n'a
+# jamais ete commite. Ils restent disponibles dans `pyzx.simplify` en amont.
 
 def is_graph_like(g: BaseGraph[VT,ET], strict:bool=False) -> bool:
     """Checks if a ZX-diagram is graph-like:
@@ -802,14 +729,9 @@ def is_graph_like(g: BaseGraph[VT,ET], strict:bool=False) -> bool:
     return True
 
 
-def to_graph_like(g: Union[BaseGraph[VT,ET], Any]) -> None:
+def to_graph_like(g: BaseGraph[VT,ET]) -> None:
     """Puts a ZX-diagram in graph-like form."""
-    gx = _ax_graph(g)
-
-    # NOTE: to_gh operates on gx (raw BaseGraph) because it only mutates vertex/edge types.
-    # spider_simp operates on g (possibly AnnotatedZX) so that annotation bookkeeping in
-    # simp() is triggered.  This asymmetry is intentional — do not "fix" without updating
-    # the AnnotatedZX annotation policy.  (See related issue from P1 audit.)
+    gx = g
     to_gh(gx)
     spider_simp(g, quiet=True)
     # turn all red spiders into green spiders
@@ -871,31 +793,7 @@ def to_graph_like(g: Union[BaseGraph[VT,ET], Any]) -> None:
                 gx.remove_edge(e)
                 gx.add_edge((b,z),EdgeType.SIMPLE)
                 gx.add_edge((z,v),EdgeType.HADAMARD)
-    if _is_annotatedzx(g):
-        g.annotate_spiders_with_qubit(overwrite=False)
     assert(is_graph_like(gx,strict=True))
-
-def _choose_transfer_target(g: BaseGraph, v: int, removed_set: set[int]) -> Optional[int]:
-    """
-    Pick a surviving neighbor to receive v's annotation.
-    Heuristic:
-      1) among neighbors not removed, prefer same qubit coordinate
-      2) then prefer closest by |row difference|
-    """
-    ns = [n for n in g.neighbors(v) if n not in removed_set]
-    if not ns:
-        return None
-
-    qv = g.qubit(v)
-    rv = g.row(v)
-
-    same_qubit = [n for n in ns if g.qubit(n) == qv]
-    cand = same_qubit if same_qubit else ns
-
-    # closest in row
-    cand.sort(key=lambda n: abs(g.row(n) - rv))
-    return cand[0]
-
 
 def unfuse_non_cliffords(g: BaseGraph[VT,ET]) -> None:
     """Unfuses any non-Clifford spider into a magic state connected to a phase-free spider

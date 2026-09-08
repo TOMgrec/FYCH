@@ -254,7 +254,7 @@ class LayerOrderer(ABC):
 
     def copy(self) -> Self:
         other = type(self)()
-        other.link(self.ref_iter)
+        other.ref_iter = self.ref_iter
         return other
 
     @abstractmethod
@@ -331,7 +331,7 @@ class IterParallel:
         """Copie l'itérateur."""
         other = type(self)(self.ref_pcirc, self.layer_orderer.copy())
         other.head_iter = self.head_iter.copy()
-        other.qubit_datas = self.qubit_datas.copy()
+        other.qubit_datas = [d.copy() for d in self.qubit_datas]
         other.only2q = self.only2q
         return other
 
@@ -482,26 +482,3 @@ class IterParallel:
             nb_gate += len(workli)
             nb_layer += 1
         return layers
-
-    
-
-    
-
-
-
-def valid_parallel_conv(circuit: Circuit) -> bool:
-    from qiskit.quantum_info import Operator
-    cq1 = circuit.to_qiskit()
-    print(cq1)
-    try:
-        pcirc = ParallelCircuit.from_oplist(circuit.get_ops())
-    except GateError as e:
-        print(e.args[0])
-        print("Ignore : porte à 3 qubits")
-        return True
-    c2 = Circuit(circuit.nbqubits, circuit.topo)
-    c2.ops = pcirc.to_oplist()
-    cq2 = c2.to_qiskit()
-    op1 = Operator(cq1)
-    op2 = Operator(cq2)
-    return op1.equiv(op2)
