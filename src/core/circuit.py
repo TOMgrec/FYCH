@@ -3,6 +3,7 @@ from qiskit.quantum_info import Operator
 
 from src.core.gate import *
 from src.core.operation import *
+from src.core.topology import Topology
 from src.utils.mapping import Mapping
 import logging
 import networkx as nx
@@ -25,7 +26,7 @@ class Circuit:
     def __init__(self, nbqubits, topo : nx.Graph):
         self.ops = OpList(nbqubits)
         self.nbqubits = nbqubits
-        self.topo = topo
+        self.topo = Topology.wrap(topo) if topo is not None else None
         self.in_map = Mapping(n=nbqubits)    
         self.out_map = Mapping(n=nbqubits)
 
@@ -126,4 +127,4 @@ class Circuit:
 
 
     def gate_count(self) -> int:
-        return self.ops.length
+        return len(self.ops)

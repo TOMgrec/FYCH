@@ -33,7 +33,16 @@ Instructions à suivre :
 
 ## Structure du projet
 
-- `src/core` : classes principales (Gate, Op, Circuit, ParallelCircuit, Transpiler, Topology).
+- `src/core` : classes principales.
+  - `gate.py` — portes decrites par attributs de classe (`NQUBITS`, `MATRIX`,
+    `QISKIT_METHOD`, ...) plutot que par des methodes repetees.
+  - `topology.py` — `Topology(nx.Graph)` : graphe de couplage + donnees derivees
+    (`distances`, `diameter`, `shortest_path`) calculees **a la demande** et mises
+    en cache. `Circuit.__init__` enveloppe la topologie une fois ; tout le code en
+    aval en beneficie sans le savoir.
+  - `operation.py` — `Op` et `OpList` (adossee a une `list`).
+  - `parallel_circuit.py` — vue par fil de qubit ; c'est la seule structure qui
+    utilise encore `LinkedList`, pour son besoin reel de splice O(1).
 - `src/remapping` : mapping initial (HAIL, dist_mapping) et routing par insertion de SWAP.
 - `src/synthesis` : synthèse phase-polynomiale topology-aware (Gray-Synth + arbres de Steiner).
 - `src/ZX` : passes d'optimisation ZX-calculus (fork de `pyzx.simplify` + fenêtrage).

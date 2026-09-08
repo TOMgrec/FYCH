@@ -133,40 +133,28 @@ class Transpiler:
     # ------------------------------------------------------------------
 
     def decompose(self):
-        prev = None
-        current = self.circuit.ops.head
-        while current:
-            prev = self.circuit.ops.insert_sublist(
-                prev, current.value.decompose(self.base)
-            )
-            self.circuit.ops.delete_next(prev)
-            current = prev.next
+        """Remplace chaque porte par sa decomposition dans la base cible."""
+        decomposed = OpList(self.circuit.nbqubits)
+        for op in self.circuit.ops:
+            decomposed.extend(op.decompose(self.base))
+        self.circuit.ops = decomposed
 
         logger.info("Décomposition dans la base %s", [g for g in self.base])
         return self
 
     def swap1(self):
+        """Rend chaque porte 2q realisable en l'encadrant de SWAP le long du chemin."""
         logger.info("Début du déplacement des qubits à l'aide de SWAPs")
 
-        prev = None
-        current_op = self.circuit.ops.head
-
-        while current_op:
-            op = current_op.value
-            gate = op.get_gate()
-
-            if gate.nbqubits() == 2:
-                qubits = op.get_qubits()
-                if (qubits[0], qubits[1]) not in self.circuit.topo.edges():
-                    op_list = op.swap1_oplist(op, qubits, self.circuit.topo)
-
-                    prev = self.circuit.ops.insert_sublist(prev, op_list)
-                    self.circuit.ops.delete_next(prev)
-                    current_op = prev.next
-                    continue
-
-            prev = current_op
-            current_op = current_op.next
+        routed = OpList(self.circuit.nbqubits)
+        topo = self.circuit.topo
+        for op in self.circuit.ops:
+            qubits = op.get_qubits()
+            if op.get_gate().nbqubits() == 2 and not topo.has_edge(*qubits):
+                routed.extend(op.swap1_oplist(op, qubits, topo))
+            else:
+                routed.append(op)
+        self.circuit.ops = routed
 
         logger.info("Fin du déplacement des qubits à l'aide de SWAPs")
         return self
@@ -285,43 +273,29 @@ class Transpiler:
         return self
 
     def fusion(self):
-        identity = {H, X, Y, Z, CX, SWAP}
+        """Supprime les paires de portes auto-inverses adjacentes sur les memes qubits."""
+        involutive = {H, X, Y, Z, CX, SWAP}
 
-        prev = None
-        current = self.circuit.ops.head
-
-        while current and current.next:
-            op1 = current.value
-            op2 = current.next.value
-
-            g1, g2 = op1.get_gate(), op2.get_gate()
-
-            if (
-                type(g1) == type(g2)
-                and type(g1) in identity
-                and (
-                    op1.get_qubits() == op2.get_qubits()
-                    or (
-                        isinstance(g1, SWAP)
-                        and op1.get_qubits() == op2.get_qubits()[::-1]
-                    )
+        ops = list(self.circuit.ops)
+        merged: list[Op] = []
+        i = 0
+        while i < len(ops):
+            op1 = ops[i]
+            if i + 1 < len(ops):
+                op2 = ops[i + 1]
+                g1, g2 = op1.get_gate(), op2.get_gate()
+                same_gate = type(g1) is type(g2) and type(g1) in involutive
+                same_qubits = op1.get_qubits() == op2.get_qubits() or (
+                    isinstance(g1, SWAP)
+                    and op1.get_qubits() == op2.get_qubits()[::-1]
                 )
-            ):
-                next_node = current.next.next
+                if same_gate and same_qubits:
+                    i += 2  # la paire s'annule
+                    continue
+            merged.append(op1)
+            i += 1
 
-                ops = self.circuit.ops
-                if prev is None:
-                    ops.pop_front()
-                    ops.pop_front()
-                else:
-                    ops.delete_next(prev)
-                    ops.delete_next(prev)
-
-                current = next_node
-            else:
-                prev = current
-                current = current.next
-
+        self.circuit.ops = OpList(self.circuit.nbqubits, *merged)
         logger.info("Fusion de portes redondantes")
         return self
 
@@ -341,12 +315,8 @@ class Transpiler:
         for i in range(n):
             mapping[logical_sorted[i]] = physical_sorted[i]
 
-        current = self.circuit.ops.head
-        while current:
-            op = current.value
-            old_qubits = op.get_qubits()
-            op.qubits = [mapping[q] for q in old_qubits]
-            current = current.next
+        for op in self.circuit.ops:
+            op.qubits = [mapping[q] for q in op.get_qubits()]
 
         logger.info(
             "Réordonnancement naïf appliqué: 2q_par_qubit=%s degrés=%s mapping=%s",
@@ -511,11 +481,7 @@ class Transpiler:
                 new_ops.append(op)
             ops = new_ops
 
-        # Rebuild linked list
-        new_oplist = OpList(self.circuit.nbqubits)
-        for op in ops:
-            new_oplist.append(op)
-        self.circuit.ops = new_oplist
+        self.circuit.ops = OpList(self.circuit.nbqubits, *ops)
 
         logger.info("Commutation Rz/CX + fusion Rz appliquée")
         return self
@@ -622,21 +588,15 @@ class Transpiler:
             )
 
             # Remap ops and update circuit metadata
-            current = self.circuit.ops.head
-            while current:
-                op = current.value
+            for op in self.circuit.ops:
                 op.qubits = [local_mapping[q] for q in op.qubits]
-                current = current.next
             self.circuit.topo = local_topo
             self.circuit.in_map = local_mapping
         else:
             # --- Original behaviour: HAIL on circuit.topo directly ------
             mapping = qubit_mapper(self.circuit)
-            current = self.circuit.ops.head
-            while current:
-                op = current.value
+            for op in self.circuit.ops:
                 op.qubits = [mapping[q] for q in op.qubits]
-                current = current.next
             self.circuit.in_map = mapping
 
         return self

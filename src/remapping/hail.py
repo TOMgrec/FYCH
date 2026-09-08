@@ -119,7 +119,7 @@ def dist_mapping(
     if rng is None:
         rng = random.Random()
 
-    topo_distances = dict(nx.all_pairs_shortest_path_length(circuit.topo))
+    topo_distances = circuit.topo.distances
 
     pcirc = ParallelCircuit.from_oplist(circuit.get_ops())
     it = IterParallel(pcirc, NaifLayerOrderer)
@@ -229,9 +229,9 @@ class HailQMR(IterQMR):
         super().__init__(circuit, layer_orderer)
         self.depth = depth
         self.long = long
-        self.dist_matrix = dict(nx.all_pairs_shortest_path_length(self.topo))
+        self.dist_matrix = self.topo.distances
         self.pw = pw
-        self.topo_diameter = nx.diameter(self.topo)
+        self.topo_diameter = self.topo.diameter
         self.weight_func = weight_func or default_weight_func
         self.activate_nextk = activate_nextk
         if activate_nextk:
@@ -275,7 +275,7 @@ class HailQMR(IterQMR):
         closest = min(
             layers[0], key=lambda op: self.dist_matrix[op.qubits[0]][op.qubits[1]]
         )
-        path = nx.shortest_path(self.topo, *closest.qubits[:2])
+        path = self.topo.shortest_path(*closest.qubits[:2])
         return ([(path[0], path[1])], [])
 
     def pre_calc_edges(self, layers: list[list[Op]])->list[tuple[int, int]]:

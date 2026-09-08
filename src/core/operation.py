@@ -1,8 +1,7 @@
 from src.core.gate import Gate, SWAP
-from src.utils.linked_list import LinkedList, Node
 import networkx as nx
 from src.utils.error import GateError
-from typing import Self
+from typing import Iterable, Iterator, Self
 
 class Op:
 
@@ -26,10 +25,18 @@ class Op:
         return self.gate.decompose(base, self.qubits)
 
 
+    def copy(self) -> 'Op':
+        """Copie peu profonde : la porte est immuable, seule la liste de qubits
+        doit etre clonee. Remplace un `copy.deepcopy` par element."""
+        new = object.__new__(Op)
+        new.gate = self.gate
+        new.qubits = list(self.qubits)
+        return new
+
     # la swap1 se déroule ici
     def swap1_oplist(self, op, qubits:tuple[int, int], topo:nx.Graph) -> 'OpList':
         a, b = qubits
-        path = nx.shortest_path(topo, source=a, target=b)
+        path = topo.shortest_path(a, b)
         op_list = OpList(topo.number_of_nodes())
         for i in range(len(path) - 2):
             op_list.append(Op(SWAP, path[i], path[i + 1]))
@@ -50,44 +57,67 @@ class Op:
 
 
 
-class OpList(LinkedList[Op]):
-    """ 
-    List chaînée d'opérations de la forme (Gate, qubit1, (qubit2), (qubit3))
+class OpList:
+    """Suite ordonnee d'operations d'un circuit.
     """
-    def __init__(self, nbqubits, *ops: Op):
-        super().__init__()
+
+    def __init__(self, nbqubits: int, *ops: Op):
         self.nbqubits = nbqubits
+        self._ops: list[Op] = []
         for op in ops:
             self.append(op)
-    
-    def _check_qubits(self, op):
-        """Vérifie que l'opération utilise les bons qubits."""
+
+    # -- invariants ---------------------------------------------------------
+
+    def _check_qubits(self, op: Op) -> None:
         for q in op.get_qubits():
             if q >= self.nbqubits or q < 0:
                 raise GateError(f"Qubit value from {op} is out of range : {q}")
-    
-    def append(self, op: Op):
-        self._check_qubits(op)
-        super().append(op)
-    
-    def prepend(self, op: Op):
-        self._check_qubits(op)
-        super().prepend(op)
 
-    def insert(self, node: Node[Op], op: Op) -> Node[Op]:
-        self._check_qubits(op)
-        return super().insert(node, op)
+    # -- construction -------------------------------------------------------
 
-    def insert_sublist(self, node: Node[Op], sublist: 'OpList') -> Node[Op]:
-        assert sublist.nbqubits <= self.nbqubits, "Le nombre de qubits des sous-listes doit être inférieur ou égal"
-        return super().insert_sublist(node, sublist)
+    def append(self, op: Op) -> None:
+        self._check_qubits(op)
+        self._ops.append(op)
+
+    def prepend(self, op: Op) -> None:
+        self._check_qubits(op)
+        self._ops.insert(0, op)
+
+    def extend(self, ops: Iterable[Op]) -> None:
+        for op in ops:
+            self.append(op)
 
     def copy(self) -> Self:
-        import copy
-        new_list = type(self)(self.nbqubits)
-        for elem in self:
-            new_list.append(copy.deepcopy(elem))
-        return new_list
+        new = type(self)(self.nbqubits)
+        new._ops = [op.copy() for op in self._ops]
+        return new
 
-    def __str__(self):
-        return super().display()
+    def reverse(self) -> None:
+        """Inverse l'ordre des portes, en place."""
+        self._ops.reverse()
+
+    # -- lecture ------------------------------------------------------------
+
+    def __iter__(self) -> Iterator[Op]:
+        return iter(self._ops)
+
+    def __len__(self) -> int:
+        return len(self._ops)
+
+    def __getitem__(self, i):
+        return self._ops[i]
+
+    @property
+    def length(self) -> int:
+        """Alias historique de `len(oplist)`."""
+        return len(self._ops)
+
+    def display(self) -> str:
+        return " ; ".join(str(op) for op in self._ops)
+
+    def __str__(self) -> str:
+        return self.display()
+
+    def __repr__(self) -> str:
+        return self.display()

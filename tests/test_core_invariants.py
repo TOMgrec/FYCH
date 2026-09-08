@@ -39,12 +39,7 @@ def _lin_circuit(n=4, ngates=30, seed=0) -> Circuit:
 def _assert_oplist_sane(ops: OpList, label: str):
     real = len(list(ops))
     assert ops.length == real, f"{label}: length={ops.length} mais {real} elements reels"
-    if ops.head is None:
-        assert ops.tail is None, f"{label}: liste vide mais tail={ops.tail}"
-    else:
-        assert ops.tail is not None and ops.tail.next is None, (
-            f"{label}: tail orphelin ({ops.tail}) — les append suivants seraient perdus"
-        )
+    assert len(ops) == real, f"{label}: __len__ incoherent"
 
 
 @pytest.mark.parametrize(
@@ -57,7 +52,7 @@ def test_oplist_invariants_after_each_pass(pass_name):
 
 
 def test_fusion_does_not_lose_gates_appended_afterwards():
-    """Regression : `fusion()` relinkait `prev.next` a la main et laissait un
+    """Regression : `fusion()` recablait `prev.next` a la main et laissait un
     `tail` orphelin. Un `add_op()` suivant etait alors perdu en silence."""
     c = Circuit(3, gen_topo_lin(3))
     c.add_op(CX, 0, 1)
@@ -73,7 +68,7 @@ def test_fusion_does_not_lose_gates_appended_afterwards():
 
 
 def test_fusion_gate_count_is_accurate():
-    """`gate_count()` lit `ops.length` : il mentait apres toute fusion."""
+    """`gate_count()` lisait `ops.length` : il mentait apres toute fusion."""
     c = Circuit(2, gen_topo_lin(2))
     for _ in range(3):
         c.add_op(H, 0)
@@ -92,9 +87,15 @@ def test_fusion_at_head_and_full_cancellation():
     _assert_oplist_sane(fused.ops, "fusion en tete")
 
 
-# ---------------------------------------------------------------------------
-# P0 — le constructeur ne doit pas masquer le garde-fou de topo_synth
-# ---------------------------------------------------------------------------
+def test_op_copy_is_independent():
+    """`Op.copy()` remplace un `copy.deepcopy` par element : la porte est
+    partagee (immuable), la liste de qubits doit etre clonee."""
+    op = Op(CX, 0, 1)
+    clone = op.copy()
+    clone.qubits[0] = 2
+    assert op.get_qubits() == [0, 1]
+    assert clone.get_gate() is op.get_gate()
+
 
 def test_transpiler_accepts_none_topology():
     """`Transpiler.__init__` faisait `circuit.topo.copy()` sans garde : il levait

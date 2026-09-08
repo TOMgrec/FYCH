@@ -611,7 +611,6 @@ def max_cut(g: BaseGraph[VT,ET], vs0: Optional[Set[VT]]=None, vs1: Optional[Set[
     """
     if vs0 is None: vs0 = set()
     if vs1 is None: vs1 = set()
-    # print(f'vs0={vs0} vs1={vs1}')
     remaining = set(g.vertices()) - vs0 - vs1
     while len(remaining) > 0:
         score_max = -1
@@ -622,11 +621,9 @@ def max_cut(g: BaseGraph[VT,ET], vs0: Optional[Set[VT]]=None, vs1: Optional[Set[
             wt1 = sum(len(list(g.edges(v,w))) for w in vs0)
             score = abs(wt0 - wt1)
             if score > score_max:
-                # print(f'{v}: score={score}, wt0={wt0}, wt1={wt1}')
                 score_max = score
                 v_max = v
                 in0 = wt0 >= wt1
-        # print(f'choosing {v_max} for set {"vs0" if in0 else "vs1"}')
         
         if v_max is None: raise RuntimeError("No max found")
         remaining.remove(v_max)

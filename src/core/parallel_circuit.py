@@ -37,17 +37,15 @@ class ParallelOp:
 
 
 class DummyGate(Gate):
-    """
-    Classe pour un dummy gate
-    """
+    """Sentinelle en tete de chaque fil de `ParallelCircuit`.
 
+    Sert de noeud d'ancrage pour l'iterateur ; elle n'est jamais executee.
+    Son `GEN_NAME` etait "H" : si elle fuyait hors de la tete de liste, elle
+    aurait ete traitee silencieusement comme une porte de Hadamard.
+    """
 
     NQUBITS = 1
-    NAME = GEN_NAME = "H"
-
-
-    def __init__(self):
-        pass
+    NAME = GEN_NAME = "DUMMY"
 
     def __str__(self):
         return "[DUMMY]"

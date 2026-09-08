@@ -2,6 +2,7 @@ from src.core.parallel_circuit import ParallelCircuit, IterParallel, LayerOrdere
 from src.core.gate import CX
 from src.core.circuit import Circuit, Op
 from src.utils.linked_list import Node
+from src.core.topology import Topology
 from src.utils.mapping import Mapping
 from abc import ABC, abstractmethod
 from typing import Self, Type, Callable
@@ -110,7 +111,7 @@ class SimpleQMR(IterQMR):
         assert op
         
         a, b = op.qubits[0], op.qubits[1]
-        path = nx.shortest_path(self.topo, source=a, target=b)
+        path = self.topo.shortest_path(a, b)
         swaps = []
         for i in range(len(path) - 2):
             swaps.append((path[i], path[i+1]))
@@ -123,12 +124,13 @@ class PathSwapSave:
     swaps: list[tuple[int, int]]
 
     def __init__(self, topo: nx.Graph, edge_start: tuple[int, int], edge_end: tuple[int, int]) -> None:
+        topo = Topology.wrap(topo)
         self.edge_start = edge_start
         self.edge_end = edge_end
         self.swaps = []
 
-        path0 = nx.shortest_path(topo, edge_start[0], edge_end[0])
-        path1 = nx.shortest_path(topo, edge_start[1], edge_end[1])
+        path0 = topo.shortest_path(edge_start[0], edge_end[0])
+        path1 = topo.shortest_path(edge_start[1], edge_end[1])
         for path in [path0, path1]:
             for i in range(len(path) - 1):
                 self.swaps.append((path[i], path[i+1]))
@@ -154,8 +156,9 @@ class PathSwapSave:
         """Un PathSwapSave par arete cible atteignable, sans doublon.
         """
         a, b = edge
+        topo = Topology.wrap(topo)
         by_target: dict[tuple[int, int], PathSwapSave] = {}
-        for path in nx.all_shortest_paths(topo, a, b):
+        for path in topo.all_shortest_paths(a, b):
             for i in range(len(path) - 1):
                 target = (path[i], path[i + 1])
                 if target not in by_target:
