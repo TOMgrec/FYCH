@@ -25,7 +25,7 @@ quantum circuits to constrained hardware topologies.
 ## Report
 
 The methodology, algorithms, and experimental results are described in the
-[final project report](report/rapport_final.pdf). The report is available in
+[final project report](report/final_report.pdf). The report is available in
 French only.
 
 ## Installation
